@@ -23,7 +23,7 @@ path = "src/main.rs"
 [dependencies]
 # One math library on every platform, so a model is the same file everywhere.
 libm = "0.2"
-miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 
 [profile.release]
 opt-level = 3

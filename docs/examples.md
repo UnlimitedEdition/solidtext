@@ -11,6 +11,7 @@ Complete programs that pass `check`. Start from the closest one and change it.
 | [stairs.solid](examples/stairs.solid) | Sizes that grow with the step number |
 | [flange.solid](examples/flange.solid) | Centre hole and a bolt circle |
 | [enclosure.solid](examples/enclosure.solid) | Rounded edges, two fitting parts |
+| [bracket.solid](examples/bracket.solid) | One solid from several with `cut`, `union` and `intersect` |
 | [lamp.solid](examples/lamp.solid) | Sphere and cone |
 
 Larger, in the [examples](../examples) folder:

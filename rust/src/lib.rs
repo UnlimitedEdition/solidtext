@@ -12,8 +12,10 @@
 //! Lengths are millimetres, angles are degrees and Y is up. A program can only
 //! describe shapes: it cannot reach files or the network, and its work is limited.
 pub mod bom;
+mod boolean;
 pub mod compiler;
 pub mod error;
+mod faces;
 pub mod glb;
 mod hints;
 pub mod json;
@@ -29,7 +31,9 @@ pub mod predicates;
 mod profile;
 mod rounded;
 pub mod scene;
+mod solid;
 pub mod stl;
+mod turned;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 

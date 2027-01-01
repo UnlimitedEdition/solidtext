@@ -44,7 +44,7 @@ node bin/solidtext.mjs render display.solid -o display.png
 | 3D printing | STL, in millimetres, Y up, shape only |
 | Ordering and cutting | CSV parts list |
 
-For printing, turn the model in the slicer so that Y points up. Parts that overlap are not merged into one solid. Most slicers join them, but check the preview.
+For printing, turn the model in the slicer so that Y points up. Separate parts that overlap are not merged. To print one piece, put them in a `union` block, as in [lesson 6](06-holes-and-edges.md).
 
 ## Where next
 

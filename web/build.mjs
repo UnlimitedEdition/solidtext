@@ -10,7 +10,7 @@ const here = name => new URL(name, import.meta.url), text = name => readFileSync
 const site = process.argv[2]?.replace(/\/+$/, '');
 if (site && !/^https:\/\/[a-z0-9.-]+(\/[\w-]+)*$/.test(site)) throw Error('Expected an address such as https://example.org');
 const EXAMPLES = [['Kitchen configurator', '../examples/kitchen-configurator'], ['Table', '../docs/examples/table'], ['Bookshelf', '../docs/examples/bookshelf'], ['Cabinet with a door', '../docs/examples/cabinet'],
-  ['Fence', '../docs/examples/fence'], ['Stairs', '../docs/examples/stairs'], ['Flange', '../docs/examples/flange'], ['Electronics enclosure', '../docs/examples/enclosure'], ['Floor lamp', '../docs/examples/lamp'],
+  ['Fence', '../docs/examples/fence'], ['Stairs', '../docs/examples/stairs'], ['Flange', '../docs/examples/flange'], ['Electronics enclosure', '../docs/examples/enclosure'], ['Floor lamp', '../docs/examples/lamp'], ['Bracket in one piece', '../docs/examples/bracket'],
   ['Pipework', '../examples/pipework'], ['Steam locomotive', '../examples/locomotive-pro'], ['Arena with 5,000 seats', '../examples/arena-5000']].map(([name, file]) => { const source = text(file + '.solid'); return { name, source, scene: /^scene (\w+)/m.exec(source)[1] }; });
 const GUIDE = text('../docs/language.md');
 const CORE = deflateRawSync(readFileSync(here('../lib/solidtext.wasm')), { level: 9 }).toString('base64');

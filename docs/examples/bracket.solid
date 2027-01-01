@@ -1,0 +1,28 @@
+solidtext 0.7;
+// One solid for 3D printing: a shelf bracket with a rib, an open slot and holes in two directions.
+scene Bracket {
+  param width = 60mm;
+  param depth = 90mm;
+  param height = 110mm;
+  param wall = 8mm;
+  param screw = 5mm;
+  let back = -depth / 2 + wall / 2;
+
+  part bracket = cut {
+    part body = union {
+      part shelf = box(width, wall, depth) at(0mm, height - wall / 2, 0mm);
+      part plate = box(width, height, wall) at(0mm, height / 2, back);
+      part rib = cut {
+        part sheet = box(wall, height, depth) at(0mm, height / 2, 0mm);
+        part round = cylinder(depth - 2 * wall, 2 * wall, 128) at(0mm, height - depth, depth / 2) rotate(0deg, 0deg, 90deg);
+        part below = box(2 * wall, height, depth) at(0mm, height / 2 - depth, wall);
+      };
+    };
+    part slot = box(wall + 2mm, 3 * wall, 30mm) at(width / 3, height, depth / 2 - 15mm);
+    repeat row(i, 2) {
+      repeat side(j, 2) {
+        part bore = cylinder(screw / 2, 3 * wall, 32) at((j - 0.5) * 36mm, 25mm + i * 55mm, back) rotate(90deg, 0deg, 0deg);
+      }
+    }
+  } color #c98a3c;
+}

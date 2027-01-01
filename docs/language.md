@@ -1,10 +1,10 @@
-# Solidtext guide for writing programs (dialect 0.6)
+# Solidtext guide for writing programs (dialect 0.7)
 
-Solidtext is declarative: one `scene` produces parts. Use the header `solidtext 0.6;`. Items marked 0.5 or 0.6 need at least that header; older programs stay valid. Comments `//`. Case-sensitive. Y is up; floor is y = 0.
+Solidtext is declarative: one `scene` produces parts. Use the header `solidtext 0.7;`. Items marked 0.5, 0.6 or 0.7 need at least that header; older programs stay valid. Comments `//`. Case-sensitive. Y is up; floor is y = 0.
 
 ## Minimal complete program
 ```solidtext
-solidtext 0.6;
+solidtext 0.7;
 scene Crate {
   param width = 300mm;
   let half = width / 2;
@@ -36,19 +36,33 @@ Box, cylinder, tube, loft, sphere and cone are centered on the origin. Extrude h
 | sphere (0.5) | radius L, segments S (even, 8-128) | centered; use a multiple of 4, otherwise X and Z come out below the radius |
 | cone (0.5) | bottomR L, topR L (one may be 0), height L, segments S (3-256) | axis Y; bottomR at y = -h/2 |
 | pipe (0.6) | outerR L, innerR L (0 = solid bar), bendR L (> outerR, or 0 = mitred corners), segments S (3-128), then 2-40 points x L, y L, z L | follows the path; absolute coordinates; bends need room on both legs |
+| revolve (0.7) | segments S (3-256, over the whole angle), angle A (up to 360deg), then 3-128 points radius L (>= 0), y L | closed profile turned about Y, hollow or solid; a slice runs from +X toward +Z |
+| thread (0.7) | radius L (outer), pitch L, length L, segments S (16, 32, 48 ... 128) | right-hand ISO metric thread, axis Y; 32 segments are enough |
+| spring (0.7) | radius L (to the middle of the wire), wireRadius L, pitch L, turns S, segments S (8-128) | axis Y |
+| knurl (0.7) | radius L (over the tips), height L, pitch L | diamond grip surface, axis Y |
 | asset, assetPart | app-loaded mesh | fails in text export |
 
 ## Holes, edge, material
 - `hole(r, x, z, segments)`: box, cylinder, extrude only; x, z in the X,Z plane (origin-centered; absolute for extrude); through all of Y; right after the shape.
 - `holes(i, n)(r, x, z, segments)`: i runs 0 to n-1 (scalar); n integer 1-64.
 - Arguments may use i. Grid of 3 columns and 2 rows in one clause: `part p = box(200mm, 5mm, 120mm) holes(i, 3 * 2)(8mm, 60mm * (mod(i, 3) - 1), 50mm * floor(i / 3) - 25mm, 32) color #ffffff;`
-- For a hole along X or Z, model the part lying down and turn it with `rotate`.
+- 0.7 `holeX(r, y, z, segments)` and `holeZ(r, x, y, segments)`, with `holesX(i, n)(...)` and `holesZ(i, n)(...)`: on every shape and after a `cut`, `union` or `intersect` block; through the whole part, both walls of a tube included. They may cross other holes, but not the outline. Example: `part p = tube(30mm, 26mm, 200mm, 64) holesX(i, 3)(5mm, 60mm * (i - 1), 0mm, 24) color #9aa4a9;`
 - Limits: 64 holes per part, 2048 profile points. Holes need clearance: touching or crossing the outline or another hole is an error.
 - 0.5 `chamfer(size)` or `fillet(size, steps)`: at most one, after holes, before color; box and cylinder only; not with holes; 2*size less than each affected dimension. Box: steps 1 flat chamfer, 2-16 rounded. Cylinder: steps 1-16 on both rims.
+- 0.7 corners of a profile: after a point of `extrude` or `revolve` write `fillet(radius)` or `chamfer(size)`, before the comma: `part ring = revolve(96, 360deg, 20mm,0mm, 30mm,0mm chamfer(1mm), 30mm,15mm fillet(3mm), 20mm,15mm) color #9aa4a9;` An arc is divided every 7.5 degrees; `fillet(radius, steps)` sets it. Both neighbours must be long enough.
 - `material(metal, rough)`: scalars 0-1; display and GLB only.
 
 - Pipe with two bends: `part run = pipe(30mm, 27mm, 90mm, 48, 0mm,0mm,0mm, 1m,0mm,0mm, 1m,1m,0mm, 2m,1m,0mm) color #2f7f9e;` A bend needs about bendR * tan(half the turn) of straight length on each side.
 - 0.6 only (header `solidtext 0.6;`, everything from 0.5 still works): `material(metal, rough, opacity)` with opacity 0-1 for glass, and `glow(strength)` 0-1 after material for lit screens, lamps and signs. Glow does not light other parts. `density(7850)` after glow gives kg/m3 for the parts list (steel 7850, aluminium 2700, oak 700).
+
+## Cut and join (0.7)
+A block takes the place of the shape; everything after it stays the same: `part NAME = cut { ... } [hole clauses] color C [...];`
+- `cut`: the first solid stays, all others are removed from it. `union`: one solid from all. `intersect`: only what is common to all.
+- Inside are ordinary statements: `part` (no color needed), `let`, `group`, `repeat`, `if`, `instance`, and further blocks. Each statement counts as one solid: a group or repeat is joined first. No `spin` inside.
+- `part bracket = cut { part body = box(80mm, 40mm, 60mm); part pocket = box(60mm, 40mm, 50mm) at(0mm, 8mm, 10mm); repeat bolt(i, 2) { part bore = cylinder(4mm, 60mm, 32) at(50mm * (i - 0.5), 0mm, 10mm); } } color #9aa4a9;`
+- A tool may end exactly at a face or stick out of it; both cut cleanly. Solids that should join must share a face or overlap. A result that only touches itself along a line or at a point is an error.
+- Screw and nut: `part nut = cut { part body = cylinder(14mm, 12mm, 6); part inside = thread(8.1mm, 1.5mm, 14mm, 32); } color #9aa4a9;` Make an inner thread 0.1mm larger. A thread starts at its lower end with the crest at +X. Two threads fit when their lower ends are a whole number of pitches apart; otherwise turn one by `rotate(0deg, -360deg * (lower end of nut - lower end of screw) / pitch, 0deg)`.
+- At least two solids. It is an error when nothing is cut or nothing is left. `check` gives `pieces`: more than expected means that something is loose.
 
 ## Statements
 - `param NAME = literal;` directly inside the scene braces, not in a nested block; signed literal only (`-5mm`); shown in the app panel. 0.5 also `param NAME = true;`.
@@ -59,7 +73,7 @@ Box, cylinder, tube, loft, sphere and cone are centered on the origin. Extrude h
 - `component NAME(a, b) { ... }`: directly inside the scene braces, 32 parameters max, defined before use, no recursion. `instance NAME = NAME(args) [transforms];` with matching count.
 - 0.5 `if NAME (cond) { ... } else { ... }`: else optional; allowed wherever group is; the unchosen branch is not expanded.
 - Scope: a name cannot repeat an enclosing name (no nested `i`; no part named like a param); siblings may reuse names. Names start with a letter, at most 40 characters.
-- Reserved, never a name: solidtext scene param let fn part group repeat at rotate spin color pi mm cm m deg rad box cylinder tube extrude lathe loft asset assetPart component instance hole holes material sin cos sqrt. 0.5 adds: true false if else not and or min max mod abs floor ceil round atan2 tan sphere cone chamfer fillet. 0.6 adds: glow pipe density. Exception: parts, groups, repeats and instances may be named like the 0.5 math functions, for example `part floor`.
+- Reserved, never a name: solidtext scene param let fn part group repeat at rotate spin color pi mm cm m deg rad box cylinder tube extrude lathe loft asset assetPart component instance hole holes material sin cos sqrt. 0.5 adds: true false if else not and or min max mod abs floor ceil round atan2 tan sphere cone chamfer fillet. 0.6 adds: glow pipe density. 0.7 adds: cut union intersect holeX holeZ holesX holesZ revolve thread spring knurl. Exception: parts, groups, repeats and instances may be named like the 0.5 math functions, for example `part floor`.
 
 ## Math
 - `sin(angle)`, `cos(angle)`, `sqrt(scalar)` return scalar; `pi` is a scalar constant.
@@ -84,4 +98,4 @@ Nested transforms apply innermost first. Example: `group g at(0mm,0mm,1000mm) ro
 10. Hole touching the outline. Wrong: `part a = box(100mm, 20mm, 100mm) hole(50mm, 0mm, 0mm, 24) color #ffffff;` Fix: `part a = box(100mm, 20mm, 100mm) hole(20mm, 0mm, 0mm, 24) color #ffffff;`
 
 ## Limits
-Source at most 32 KB (UTF-8). At most 512 parts after expansion; 20000 in 0.6, where repeated identical shapes are cheap. Use 0.6 for more than 512 parts, glass or glow. Repeat count 1 to 256. 64 holes per part. Nested blocks at most 32. Translation +-100000 mm; lengths at most 200000 mm; radii 100000 mm. Per part: 40000 vertices, 70000 triangles.
+Source at most 32 KB (UTF-8). At most 512 parts after expansion; 20000 in 0.6, where repeated identical shapes are cheap. Use 0.6 or newer for more than 512 parts, glass or glow. Solids inside a block count as parts. Repeat count 1 to 256. 64 holes per part. Nested blocks at most 32. Translation +-100000 mm; lengths at most 200000 mm; radii 100000 mm. Per part: 40000 vertices, 70000 triangles.

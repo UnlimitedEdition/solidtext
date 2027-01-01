@@ -143,7 +143,7 @@ write('', { title: 'Solidtext: a text language for parametric 3D models', descri
   Hint: Hole 0 fits with a radius of at most 49.99mm, or move it away.</code></pre>
 <h2>Use it with an AI assistant</h2><p>Give your assistant the <a href="${SITE}/docs/language.md">language page as plain text</a> and describe what you need. Assistants that read the web can start from <a href="${SITE}/llms.txt">llms.txt</a>. A Solidtext program can only describe shapes: it cannot run scripts or reach files or the network.</p>
 <h2>What people make with it</h2><div class="gallery">${examples.filter(e => /kitchen|flange|arena|locomotive|enclosure|bookshelf/.test(e.name)).map(e => card(e)).join('')}</div>
-<h2>What it does not do yet</h2><p>Solidtext is in alpha. Overlapping parts are not merged into one solid, there are no textures, and GLB files cannot be imported. It does not replace CAD in certified engineering work.</p>` });
+<h2>What it does not do yet</h2><p>Solidtext is in alpha. There are no textures, and GLB files cannot be imported. It does not replace CAD in certified engineering work.</p>` });
 
 write('privacy/', { title: 'Privacy on the Solidtext site', description: 'What the Solidtext site stores: no accounts, no cookies and no analytics. How the editor keeps a draft in your browser, and what the host logs.', body: `<h1>Privacy</h1><p>In effect from 1 January 2027. The site is run by Milan Tošić, <a href="mailto:kontakt@toske.gradovi.rs">kontakt@toske.gradovi.rs</a>.</p>
 <h2>What we collect</h2><p>Nothing. The site has no accounts, forms, cookies, analytics or content from other sites.</p>

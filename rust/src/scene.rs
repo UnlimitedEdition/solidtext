@@ -1,14 +1,18 @@
 //! A plan with its meshes: equal shapes are built once, and every part has a pose.
+use crate::boolean::Work;
 use crate::compiler::{Part, Plan, Transform};
 use crate::error::{Error, Result};
 use crate::kernel;
 use crate::mesh::{Mesh, Stats};
 use crate::num::V3;
+use crate::solid;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
 const VERTICES: usize = 160_000;
 const TRIANGLES: usize = 200_000;
+/// Comparisons for cut, union and intersect in one scene.
+const WORK: u64 = 60_000_000;
 
 pub type Matrix = [f64; 16];
 
@@ -40,7 +44,7 @@ pub fn apply(m: &Matrix, [x, y, z]: V3) -> V3 {
     std::array::from_fn(|i| m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i])
 }
 
-fn rigid(t: &Transform, time: f64) -> Matrix {
+pub fn rigid(t: &Transform, time: f64) -> Matrix {
     let [a, b, c]: V3 = std::array::from_fn(|i| ((t.rotate[i] + time * t.spin[i]) % 360.0) * (PI * 2.0) / 360.0);
     let (u, v, s, h, f, g) = (libm::cos(a), libm::sin(a), libm::cos(b), libm::sin(b), libm::cos(c), libm::sin(c));
     let [x, y, z] = t.at;
@@ -69,6 +73,7 @@ fn extents([low, high]: &[V3; 2], m: &Matrix) -> [V3; 2] {
 }
 
 fn signature(part: &Part) -> (String, Vec<u64>) {
+    let mut name = part.op.to_string();
     let mut bits: Vec<u64> = part.args.iter().map(|v| (v + 0.0).to_bits()).collect();
     if let Some(edge) = part.edge {
         bits.push(u64::MAX);
@@ -78,7 +83,26 @@ fn signature(part: &Part) -> (String, Vec<u64>) {
         bits.push(u64::MAX - 1);
         bits.extend(holes.iter().flatten().map(|v| (v + 0.0).to_bits()));
     }
-    (part.op.to_string(), bits)
+    if let Some(holes) = &part.cross_holes {
+        bits.push(u64::MAX - 2);
+        for (axis, hole) in holes {
+            bits.push(*axis as u64);
+            bits.extend(hole.map(|v| (v + 0.0).to_bits()));
+        }
+    }
+    for group in part.solids.iter().flatten() {
+        name += "{";
+        for inner in group {
+            let (text, more) = signature(inner);
+            name += &text;
+            name += ";";
+            bits.extend([u64::MAX - 3, more.len() as u64, inner.transforms.len() as u64]);
+            bits.extend(more);
+            bits.extend(inner.transforms.iter().flat_map(|t| t.at.into_iter().chain(t.rotate)).map(|v| (v + 0.0).to_bits()));
+        }
+        name += "}";
+    }
+    (name, bits)
 }
 
 pub fn build(plan: Plan) -> Result<Scene> {
@@ -86,6 +110,7 @@ pub fn build(plan: Plan) -> Result<Scene> {
     let mut known: HashMap<(String, Vec<u64>), usize> = HashMap::new();
     let (mut shapes, mut shape_of): (Vec<Shape>, _) = (Vec::new(), Vec::with_capacity(plan.parts.len()));
     let (mut vertices, mut triangles, mut distinct) = (0, 0, 0);
+    let mut work = Work(WORK);
     let (mut min, mut max) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
     for part in &plan.parts {
         let problem = |code, message: &str| Err(Error::new(code, message).at(part.line, part.column));
@@ -99,8 +124,12 @@ pub fn build(plan: Plan) -> Result<Scene> {
                 if part.op.starts_with("asset") {
                     return problem("K3_ASSET", "Imported meshes are not available here.");
                 }
-                let made = kernel::make(&part.op, &part.args, part.holes.as_deref(), part.edge);
-                let (mesh, stats) = made.map_err(|e| e.at(part.line, part.column))?;
+                let made = if part.solids.is_some() || part.cross_holes.is_some() {
+                    solid::make(part, &mut work)
+                } else {
+                    kernel::make(&part.op, &part.args, part.holes.as_deref(), part.edge)
+                };
+                let (mesh, stats) = made.map_err(|e| if (e.line, e.column) == (1, 1) { e.at(part.line, part.column) } else { e })?;
                 vertices += mesh.positions.len();
                 distinct += mesh.indices.len() / 3;
                 if vertices > VERTICES || distinct > TRIANGLES {

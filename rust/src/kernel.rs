@@ -7,6 +7,7 @@ use crate::pipe::{self, Pipe};
 use crate::predicates::P2;
 use crate::profile::triangulate;
 use crate::rounded::{quarter, rounded_box};
+use crate::turned;
 use std::f64::consts::PI;
 
 fn check_arguments(args: &[f64], min: usize, max: usize) -> Result<()> {
@@ -91,7 +92,7 @@ fn pairs(args: &[f64]) -> Vec<P2> {
 }
 
 fn extrude(args: &[f64]) -> Result<Mesh> {
-    check_arguments(args, 7, 257)?;
+    check_arguments(args, 7, 1025)?;
     length(args[0], "Height")?;
     if args[1..].iter().any(|v| v.abs() > LIMIT) {
         return fail("G_RANGE", "The X,Z profile must be within ±100000 mm.");
@@ -289,9 +290,135 @@ fn sweep(args: &[f64]) -> Result<Mesh> {
     pipe::mesh(&pipe)
 }
 
+fn turned_profile(args: &[f64]) -> Result<Mesh> {
+    check_arguments(args, 8, 1026)?;
+    if args[2..].iter().any(|v| v.abs() > LIMIT) {
+        return fail("G_RANGE", "The profile must be within ±100000 mm.");
+    }
+    let points: Vec<P2> = args[2..].chunks_exact(2).map(|p| [p[0], p[1]]).collect();
+    turned::revolve(count(args[0], 3, 256, "Segments")?, args[1], &points)
+}
+
+fn threaded(args: &[f64]) -> Result<Mesh> {
+    check_arguments(args, 4, 4)?;
+    radius(args[0], "Radius")?;
+    length(args[1], "Pitch")?;
+    length(args[2], "Length")?;
+    turned::thread(args[0], args[1], args[2], count(args[3], 16, 128, "Segments")?)
+}
+
+fn wound(args: &[f64]) -> Result<Mesh> {
+    check_arguments(args, 5, 5)?;
+    radius(args[0], "Radius")?;
+    radius(args[1], "Wire radius")?;
+    length(args[2], "Pitch")?;
+    turned::spring(args[0], args[1], args[2], args[3], count(args[4], 8, 128, "Segments")?)
+}
+
+fn knurled(args: &[f64]) -> Result<Mesh> {
+    check_arguments(args, 3, 3)?;
+    radius(args[0], "Radius")?;
+    length(args[1], "Height")?;
+    length(args[2], "Pitch")?;
+    turned::knurl(args[0], args[1], args[2])
+}
+
+/// How finely a rounded corner is divided when the program does not say.
+const ARC_STEP: f64 = 7.5;
+
+/// A corner of a profile, by number: its size, and steps for an arc or 0 for a straight cut.
+pub type Corner = (usize, f64, Option<f64>, bool);
+
+/// Replace corners of a closed profile by arcs or straight cuts.
+pub fn shape_corners(points: &[P2], corners: &[Corner]) -> Result<Vec<P2>> {
+    let n = points.len();
+    let mut size = vec![0.0; n];
+    let plan: Vec<(f64, f64)> = corners
+        .iter()
+        .map(|(i, amount, _, arc)| {
+            let (a, p, b) = (points[(i + n - 1) % n], points[*i], points[(i + 1) % n]);
+            let (u, v) = ([a[0] - p[0], a[1] - p[1]], [b[0] - p[0], b[1] - p[1]]);
+            // The angle between the two sides.
+            let between = libm::atan2((u[0] * v[1] - u[1] * v[0]).abs(), u[0] * v[0] + u[1] * v[1]);
+            if *amount <= 0.0 {
+                return fail("G_RANGE", "The size of a rounded or cut corner must be positive.");
+            }
+            if between < 1e-6 || between > PI - 1e-6 {
+                return fail("G_RANGE", "A straight line has no corner to round or cut here.");
+            }
+            let back = if *arc { amount / libm::tan(between / 2.0) } else { *amount };
+            size[*i] = back;
+            Ok((back, between))
+        })
+        .collect::<Result<_>>()?;
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let side = hypot(&[points[j][0] - points[i][0], points[j][1] - points[i][1]]);
+        if size[i] + size[j] > side * (1.0 + 1e-9) {
+            let message = format!(
+                "A rounded or cut corner does not fit: the side from point {} to point {} is {} mm long and needs {} mm.",
+                i + 1,
+                j + 1,
+                crate::num::trimmed(side, 3),
+                crate::num::trimmed(size[i] + size[j], 3)
+            );
+            return fail("G_RANGE", message);
+        }
+    }
+    let mut result: Vec<P2> = Vec::new();
+    let mut add = |p: P2| {
+        if result.last().map_or(true, |q| hypot(&[q[0] - p[0], q[1] - p[1]]) > 1e-9) {
+            result.push(p);
+        }
+    };
+    for (i, p) in points.iter().enumerate() {
+        let Some(k) = corners.iter().position(|c| c.0 == i) else {
+            add(*p);
+            continue;
+        };
+        let ((back, between), (_, radius, steps, arc)) = (plan[k], corners[k]);
+        let toward = |q: P2| {
+            let d = hypot(&[q[0] - p[0], q[1] - p[1]]);
+            [(q[0] - p[0]) / d, (q[1] - p[1]) / d]
+        };
+        let (u, v) = (toward(points[(i + n - 1) % n]), toward(points[(i + 1) % n]));
+        let (from, to) = ([p[0] + back * u[0], p[1] + back * u[1]], [p[0] + back * v[0], p[1] + back * v[1]]);
+        add(from);
+        if arc {
+            let turn = PI - between;
+            let steps = match steps {
+                Some(n) => count(n, 1, 128, "Corner steps")?,
+                None => (turn * 180.0 / PI / ARC_STEP - 1e-9).ceil().max(1.0) as usize,
+            };
+            // The middle of the arc lies on the line that halves the corner.
+            let half = [u[0] + v[0], u[1] + v[1]];
+            let far = radius / libm::sin(between / 2.0) / hypot(&half);
+            let middle = [p[0] + half[0] * far, p[1] + half[1] * far];
+            let (a, b) = ([from[0] - middle[0], from[1] - middle[1]], [to[0] - middle[0], to[1] - middle[1]]);
+            for s in 1..steps {
+                let t = turn * s as f64 / steps as f64;
+                let (x, y) = (libm::sin(turn - t) / libm::sin(turn), libm::sin(t) / libm::sin(turn));
+                add([middle[0] + x * a[0] + y * b[0], middle[1] + x * a[1] + y * b[1]]);
+            }
+        }
+        add(to);
+    }
+    if result.len() > 1 && hypot(&[result[0][0] - result[result.len() - 1][0], result[0][1] - result[result.len() - 1][1]]) <= 1e-9 {
+        result.pop();
+    }
+    if result.len() > 512 {
+        return fail("G_LIMIT", "A profile may contain at most 512 points, with rounded corners included.");
+    }
+    Ok(result)
+}
+
 fn construct(op: &str, args: &[f64]) -> Result<Mesh> {
     match op {
         "pipe" => sweep(args),
+        "revolve" => turned_profile(args),
+        "thread" => threaded(args),
+        "spring" => wound(args),
+        "knurl" => knurled(args),
         "box" => cuboid(args),
         "cylinder" => cylinder(args),
         "tube" => tube(args),

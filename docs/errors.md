@@ -14,6 +14,7 @@ The compiler stops at the first mistake and reports `file:line:column CODE messa
 | `SHAPE` | The clause does not apply to this shape | Holes work on box, cylinder and extrude; edges on box and cylinder |
 | `ZERO` | Division by zero | Check the parameter values |
 | `EMPTY` | The scene has no part | Add one, or check the conditions |
+| `SOLID` | A `cut`, `union` or `intersect` block is not complete | Give it at least two solids, the first one always present, and no `spin` inside |
 | `LIMIT` | Too much work or too many parts | Use `solidtext 0.6;`, fewer segments or fewer repeats |
 | `SOURCE` | The text is too long or not valid | At most 32 KB |
 | `PARAM` | An override is unknown or has the wrong unit | Use the declared name and a value such as `1600mm` |

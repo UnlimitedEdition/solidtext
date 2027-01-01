@@ -18,7 +18,7 @@ test('every complete program in the documentation compiles', () => {
 
 test('language page: every Wrong line fails, every Fix and sample works, every clause is covered', () => {
   const text = read('docs/language.md');
-  const wrap = s => `solidtext 0.6; scene Z { ${s} ${/part|instance/.test(s) ? '' : 'part zz = box(1mm,1mm,1mm) color #ffffff;'} }`;
+  const wrap = s => `solidtext 0.7; scene Z { ${s} ${/part|instance/.test(s) ? '' : 'part zz = box(1mm,1mm,1mm) color #ffffff;'} }`;
   const pairs = [...text.matchAll(/Wrong: `([^`]+)`.*?Fix: `([^`]+)`/g)];
   assert.equal(pairs.length, 10);
   for (const [, wrong, fix] of pairs) { assert.equal(check(wrap(wrong)).ok, false, wrong); assert.ok(check(wrap(fix)).ok, fix); }
@@ -41,7 +41,7 @@ test('documentation links point to existing files and llms.txt stays short', () 
 
 test('every error code is explained, and every example is a valid program', () => {
   const text = read('docs/errors.md');
-  const used = ['compiler', 'scene', 'params', 'perforated'].flatMap(f => [...read(`rust/src/${f}.rs`).matchAll(/"([A-Z]{4,9})"/g)].map(m => m[1]));
+  const used = ['compiler', 'scene', 'params', 'perforated', 'solid'].flatMap(f => [...read(`rust/src/${f}.rs`).matchAll(/"([A-Z]{4,9})"/g)].map(m => m[1]));
   assert.ok(used.length > 50);
   for (const code of new Set(used)) assert.ok(text.includes('`' + code + '`'), code);
   for (const folder of ['docs/examples/', 'examples/']) for (const name of readdirSync(new URL('../' + folder, import.meta.url))) {

@@ -11,7 +11,7 @@ Solidtext is a text language for 3D models. Programs end in `.solid`.
 5. Compare `stats.bounds` with the requested size in millimetres, then look at `node bin/solidtext.mjs render model.solid -o model.png`.
 6. Deliver with `build model.solid -o model.glb` or `.stl`.
 
-Overlapping parts are not merged into one solid. Say so when the model is meant for 3D printing.
+Separate parts that overlap are not merged. For one solid, as 3D printing needs, put them in `part name = union { ... } color #rrggbb;`, and check that `stats.pieces` is what you expect.
 
 ## When asked to change this repository
 

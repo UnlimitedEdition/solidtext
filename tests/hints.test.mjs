@@ -23,7 +23,7 @@ test('words from other tools lead to the right word here', () => {
   assert.match(hint(part('cube(1mm,1mm,1mm)')), /^Write box\(/);
   assert.match(hint(part('ball(1mm,8)')), /^Write sphere\(/);
   assert.equal(check('solidtext 0.4; scene S {' + part('ball(1mm,8)') + '}').errors[0].hint, undefined); // no sphere there
-  assert.match(hint(part('difference(1mm)')), /hole\(radius/);
+  assert.match(hint(part('difference(1mm)')), /0\.7.*cut.*hole\(radius/);
   assert.match(hint(part('box(1in,1mm,1mm)')), /25\.4mm/);
   assert.match(hint(part('box(1mm,1mm,1mm)', 'color red')), /#ff0000/);
   assert.match(hint(part('box(1mm,1mm,1mm)', 'color #ffffff position(1mm,1mm,1mm)')), /at\(x, y, z\)/);

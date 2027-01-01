@@ -20,6 +20,8 @@ pub struct Stats {
     pub edges: usize,
     /// Euler characteristic: 2 for a ball, 0 for a ring.
     pub chi: i64,
+    /// Separate pieces of material. Only cut, union and intersect can give more than one.
+    pub bodies: usize,
 }
 
 /// Mixes well-spread integer keys. The keys come from our own vertex numbers
@@ -160,32 +162,43 @@ fn check_links(first: &[u32], degree: &[u32], twin: &[u32]) -> Result<()> {
     Ok(())
 }
 
-fn check_connected(twin: &[u32]) -> Result<()> {
-    let count = twin.len() / 3;
-    let mut seen = vec![false; count];
-    let mut queue = vec![0];
-    seen[0] = true;
-    let mut head = 0;
-    while head < queue.len() {
-        let base = 3 * queue[head];
-        head += 1;
-        for t in &twin[base..base + 3] {
-            let neighbor = *t as usize / 3;
-            if !seen[neighbor] {
-                seen[neighbor] = true;
-                queue.push(neighbor);
+/// Number each triangle by the connected surface it belongs to.
+fn surfaces(twin: &[u32]) -> (Vec<u32>, usize) {
+    let mut number = vec![NONE; twin.len() / 3];
+    let mut count = 0;
+    let mut queue = Vec::new();
+    for start in 0..number.len() {
+        if number[start] != NONE {
+            continue;
+        }
+        number[start] = count;
+        queue.push(start);
+        while let Some(face) = queue.pop() {
+            for t in &twin[3 * face..3 * face + 3] {
+                let neighbor = *t as usize / 3;
+                if number[neighbor] == NONE {
+                    number[neighbor] = count;
+                    queue.push(neighbor);
+                }
             }
         }
+        count += 1;
     }
-    if queue.len() == count {
-        Ok(())
-    } else {
-        fail("G_MESH", "Disconnected surface components.")
-    }
+    (number, count as usize)
 }
 
 /// Accepts only one closed, connected, outward surface that stays so in binary32.
 pub fn inspect(mesh: &Mesh) -> Result<Stats> {
+    examine(mesh, false)
+}
+
+/// The same proof for the result of cut, union or intersect, which may have
+/// several pieces and closed cavities.
+pub fn inspect_solid(mesh: &Mesh) -> Result<Stats> {
+    examine(mesh, true)
+}
+
+fn examine(mesh: &Mesh, several: bool) -> Result<Stats> {
     let Mesh { positions, indices } = mesh;
     let n = positions.len();
     let faces = indices.len() / 3;
@@ -250,8 +263,18 @@ pub fn inspect(mesh: &Mesh) -> Result<Stats> {
         return fail("G_MESH", "Open boundary edge.");
     }
     check_links(&first, &degree, &twin)?;
-    check_connected(&twin)?;
+    let (surface, count) = surfaces(&twin);
+    if count > 1 && !several {
+        return fail("G_MESH", "Disconnected surface components.");
+    }
     source.outward("G_MESH")?;
     preview.outward("G_PRECISION")?;
-    Ok(Stats { bounds, volume: source.sum / 6.0, edges: edges.len(), chi: n as i64 - edges.len() as i64 + faces as i64 })
+    // The surface of a cavity points inward, so its own volume is negative.
+    let mut own = vec![0.0; count];
+    for (t, s) in indices.chunks_exact(3).zip(&surface) {
+        let [a, b, c]: [V3; 3] = std::array::from_fn(|k| crate::num::sub(positions[t[k] as usize], positions[0]));
+        own[*s as usize] += crate::num::dot(a, crate::num::cross(b, c));
+    }
+    let bodies = own.iter().filter(|v| **v > 0.0).count();
+    Ok(Stats { bounds, volume: source.sum / 6.0, edges: edges.len(), chi: n as i64 - edges.len() as i64 + faces as i64, bodies })
 }

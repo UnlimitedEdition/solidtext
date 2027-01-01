@@ -67,7 +67,7 @@ In a first small test a model that had never seen the language wrote 10 of 10 ha
 
 ## Status
 
-Alpha. The language can still change. Overlapping parts are not merged into one solid, there are no textures, and GLB files cannot be imported yet. This is not a replacement for CAD in certified engineering work. What comes next is in the [roadmap](ROADMAP.md).
+Alpha. The language can still change. There are no textures, and GLB files cannot be imported yet. This is not a replacement for CAD in certified engineering work. What comes next is in the [roadmap](ROADMAP.md).
 
 Questions and bugs: [issues](https://github.com/UnlimitedEdition/solidtext/issues) or kontakt@toske.gradovi.rs. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 

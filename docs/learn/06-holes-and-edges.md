@@ -73,3 +73,32 @@ scene Edges {
   part round = box(80mm, 80mm, 80mm) fillet(14mm, 8) color #c19468 at(110mm, 40mm, 0mm);
 }
 ```
+
+## Cut, join and keep what is common
+
+For anything that is not a round hole, cut one solid with another. Write a block where the shape would be. The first solid stays, and all others are removed from it. Solids inside the block need no color.
+
+```solidtext
+solidtext 0.7;
+scene Cuts {
+  part notched = cut {
+    part body = box(80mm, 60mm, 60mm);
+    part slot = box(30mm, 40mm, 60mm) at(0mm, 10mm, 0mm);
+  } holeX(8mm, -15mm, 0mm, 32) color #9aa4a9 at(-100mm, 30mm, 0mm);
+
+  part joined = union {
+    part foot = box(80mm, 15mm, 60mm) at(0mm, 7.5mm, 0mm);
+    part post = cylinder(20mm, 60mm, 48) at(0mm, 30mm, 0mm);
+  } color #c19468;
+
+  part common = intersect {
+    part cube = box(60mm, 60mm, 60mm);
+    part ball = sphere(38mm, 64);
+  } color #2f7f9e at(100mm, 30mm, 0mm);
+}
+```
+
+- `cut` needs `solidtext 0.7;` in the first line, like `union` and `intersect`.
+- `holeX(radius, y, z, segments)` and `holeZ(radius, x, y, segments)` drill along the other two axes, on every shape.
+- A tool may end exactly at a face. It leaves no skin there.
+- `union` makes one piece for 3D printing. Solids must overlap or share a face. If they only touch along a line, you get an error.

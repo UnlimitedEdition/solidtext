@@ -1,6 +1,6 @@
 //! GLB export of one pose: glTF 2.0 binary, metres, Y up, no external files.
 use crate::error::{Error, Result};
-use crate::mesh::{inspect, Map, Mesh};
+use crate::mesh::{inspect_solid, Map, Mesh};
 use crate::normals::corner_normals;
 use crate::num::{round, single, text, V3};
 use crate::scene::{check_time, pose, Scene};
@@ -62,7 +62,7 @@ impl Output {
 fn geometry(out: &mut Output, mesh: &Mesh, rendered: &mut usize) -> Result<[usize; 3]> {
     let positions: Vec<V3> = mesh.positions.iter().map(|p| p.map(|v| single(v / 1000.0))).collect();
     // Check the exact values that are written, not just the input millimetres.
-    inspect(&Mesh { positions: positions.clone(), indices: mesh.indices.clone() })?;
+    inspect_solid(&Mesh { positions: positions.clone(), indices: mesh.indices.clone() })?;
     let (mut points, mut normals) = (Vec::new(), Vec::new());
     let mut slots: Map<[u64; 4], u32> = Map::default();
     let mut indices = Vec::with_capacity(mesh.indices.len());

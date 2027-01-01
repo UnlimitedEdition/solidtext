@@ -1,7 +1,7 @@
 //! Parts list: identical parts are counted together. Mass needs density() in
 //! the source. Overlapping parts are counted in full, as they are made.
 use crate::compiler::Part;
-use crate::num::{fixed, trimmed};
+use crate::num::{fixed, trimmed, V3};
 use crate::pipe::Pipe;
 use crate::scene::Scene;
 use std::collections::HashMap;
@@ -38,7 +38,7 @@ fn tally(values: impl Iterator<Item = String>) -> Vec<(String, usize)> {
     list
 }
 
-fn describe(part: &Part, pipe: Option<&(f64, Vec<f64>)>) -> String {
+fn describe(part: &Part, size: V3, pipe: Option<&(f64, Vec<f64>)>) -> String {
     let a = &part.args;
     let join = |list: Vec<(String, usize)>, form: fn(&str, usize) -> String| list.iter().map(|(v, n)| form(v, *n)).collect::<Vec<_>>().join(", ");
     let d = |r: f64| format!("D{}", n(2.0 * r));
@@ -59,10 +59,26 @@ fn describe(part: &Part, pipe: Option<&(f64, Vec<f64>)>) -> String {
         "extrude" => format!("profile with {} points x {}", (a.len() - 1) / 2, n(a[0])),
         "lathe" => format!("turned, {} x {}", d(a[1..].iter().step_by(2).fold(0.0_f64, |m, r| m.max(*r))), n(a[a.len() - 1] - a[2])),
         "loft" => format!("{}-sided, {} to {} x {}", n(a[0]), d(a[2]), d(a[3]), n(a[1])),
+        "revolve" => {
+            let radius = a[2..].iter().step_by(2).fold(0.0_f64, |m, r| m.max(*r));
+            let slice = if a[1] < 360.0 { format!(", {} deg", n(a[1])) } else { String::new() };
+            format!("turned, {} x {}{slice}", d(radius), n(size[1]))
+        }
+        "thread" => format!("thread {} x {}, {} long", d(a[0]), n(a[1]), n(a[2])),
+        "spring" => format!("spring {}, wire {}, {} turns x {}", d(a[0] + a[1]), d(a[1]), n(a[3]), n(a[2])),
+        "knurl" => format!("{} x {}, knurl {}", d(a[0]), n(a[1]), n(a[2])),
+        "cut" | "union" | "intersect" => {
+            let count = part.solids.iter().flatten().flatten().count();
+            format!("{} x {} x {} overall, {} of {count} solids", n(size[0]), n(size[1]), n(size[2]), part.op)
+        }
         _ => "imported mesh".into(),
     };
     if let Some(holes) = &part.holes {
         text += &format!(", holes: {}", join(tally(holes.iter().map(|h| d(h[0]))), |v, n| format!("{n} x {v}")));
+    }
+    if let Some(holes) = &part.cross_holes {
+        let list = holes.iter().map(|(axis, h)| format!("{} along {}", d(h[0]), if *axis == 0 { "X" } else { "Z" }));
+        text += &format!(", holes: {}", join(tally(list), |v, n| format!("{n} x {v}")));
     }
     if let Some([size, steps]) = part.edge {
         text += &format!(", {} {}", if steps == 1.0 { "chamfer" } else { "fillet" }, n(size));
@@ -86,7 +102,7 @@ pub fn parts(scene: &Scene) -> Vec<Row> {
         rows.push(Row {
             name: name.into(),
             shape: part.op.to_string(),
-            description: describe(part, pipe.as_ref()),
+            description: describe(part, crate::num::sub(shape.stats.bounds[1], shape.stats.bounds[0]), pipe.as_ref()),
             quantity: 1,
             color: part.color.to_string(),
             length: pipe.map(|p| p.0),

@@ -172,7 +172,7 @@ test('render failures', () => {
 });
 
 test('help, version and usage errors', () => {
-  assert.match(ok(['help']), /Overlapping STL parts are not merged/);
+  assert.match(ok(['help']), /Separate parts are not merged; union does that/);
   assert.match(ok(['--help']), /Usage:/);
   assert.equal(ok(['--version']).trim(), '0.6.0-alpha.2');
   fails(2, [], /Missing command/);

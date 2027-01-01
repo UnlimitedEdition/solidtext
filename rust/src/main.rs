@@ -20,7 +20,7 @@ Use "-" as <file> to read the source from standard input.
 check   parts, triangles, bounds (mm), total volume and parameters. The volume is
         the sum over parts, so overlapping material is counted more than once.
 build   GLB (metres) or binary STL (millimetres, world space, one file for the
-        whole scene, Y up). Overlapping STL parts are not merged.
+        whole scene, Y up). Separate parts are not merged; union does that.
 render  software preview of the scene as a PNG; no GPU needed.
         front looks along -Z, side looks along -X, top looks down.
 parts   parts list with quantities, dimensions, pipe lengths and mass. Mass needs

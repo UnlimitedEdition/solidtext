@@ -89,6 +89,9 @@ fn unit(suffix: &str) -> Option<(Kind, f64)> {
 use Kind::{Angle, Length, Scalar};
 const SHAPES: [&str; 7] = ["box", "cylinder", "tube", "extrude", "lathe", "loft", "asset"];
 const SHAPES_05: [&str; 2] = ["sphere", "cone"];
+const SHAPES_07: [&str; 4] = ["revolve", "thread", "spring", "knurl"];
+const SOLIDS: [&str; 3] = ["cut", "union", "intersect"];
+const CROSS: [&str; 4] = ["holeX", "holeZ", "holesX", "holesZ"];
 fn signature(name: &str) -> Option<&'static [Kind]> {
     Some(match name {
         "box" => &[Length, Length, Length],
@@ -97,6 +100,9 @@ fn signature(name: &str) -> Option<&'static [Kind]> {
         "loft" => &[Scalar, Length, Length, Length, Angle, Scalar],
         "asset" => &[Scalar, Angle],
         "sphere" => &[Length, Scalar],
+        "thread" => &[Length, Length, Length, Scalar],
+        "spring" => &[Length, Length, Length, Scalar, Scalar],
+        "knurl" => &[Length, Length, Length],
         _ => return None,
     })
 }
@@ -146,7 +152,7 @@ fn precedence(op: &str, extended: bool) -> i32 {
     }
 }
 
-/// Dialects 0.2 to 0.6. Each keeps every earlier source valid and only adds its own words.
+/// Dialects 0.2 to 0.7. Each keeps every earlier source valid and only adds its own words.
 type Dialect = u8;
 
 fn reserved(dialect: Dialect, name: &str) -> bool {
@@ -160,6 +166,7 @@ fn reserved(dialect: Dialect, name: &str) -> bool {
                 || SHAPES_05.contains(&name)
                 || MATH_05.contains(&name)))
         || (dialect >= 6 && ["glow", "pipe", "density"].contains(&name))
+        || (dialect >= 7 && (SOLIDS.contains(&name) || SHAPES_07.contains(&name) || CROSS.contains(&name)))
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -337,6 +344,8 @@ type Clauses = [Option<Vec<Expr>>; 3];
 #[derive(Debug)]
 struct Drill {
     token: Token,
+    /// 0 for X, 1 for Y, 2 for Z.
+    axis: usize,
     binding: Option<usize>,
     count: Option<Expr>,
     args: Vec<Expr>,
@@ -344,11 +353,23 @@ struct Drill {
     paid: u64,
 }
 
+/// fillet(radius, steps) or chamfer(size) after a point of a profile.
+#[derive(Debug)]
+struct CornerForm {
+    token: Token,
+    point: usize,
+    args: Vec<Expr>,
+    kinds: &'static [Kind],
+}
+
 #[derive(Debug)]
 struct PartForm {
     op: Rc<str>,
+    /// The block of cut, union or intersect.
+    solids: Option<Block>,
     args: Vec<Expr>,
     kinds: Vec<Kind>,
+    corners: Vec<CornerForm>,
     drills: Vec<Drill>,
     edge: Option<(Vec<Expr>, &'static [Kind])>,
     color: Rc<str>,
@@ -391,6 +412,8 @@ struct Parser {
     at: usize,
     nodes: u32,
     dialect: Dialect,
+    /// How many blocks of cut, union or intersect are open here.
+    inside: u32,
     caps: Cost,
     scopes: Vec<Scope>,
     bindings: Vec<Binding>,
@@ -478,7 +501,8 @@ impl Parser {
         // A label is never called, so a part may be named floor or round.
         let label = matches!(role, Role::Object) && MATH_05.contains(&&*token.raw);
         if !label && reserved(self.dialect, &token.raw) {
-            return token.fail("NAME", format!("Reserved name {}.", token.raw));
+            let hint = (self.dialect >= 7).then(|| format!("{0} is a word of the language. Use another name, for example {0}1.", token.raw));
+            return token.hinted("NAME", format!("Reserved name {}.", token.raw), hint);
         }
         if self.find(scope, &token.raw).is_some() {
             return token.fail("NAME", format!("Duplicate or shadowed name {}.", token.raw));
@@ -500,7 +524,8 @@ impl Parser {
             "0.4" => 4,
             "0.5" => 5,
             "0.6" => 6,
-            _ => return self.next().fail("SYNTAX", "Expected supported profile 0.2, 0.3, 0.4, 0.5 or 0.6."),
+            "0.7" => 7,
+            _ => return self.next().fail("SYNTAX", "Expected supported profile 0.2, 0.3, 0.4, 0.5, 0.6 or 0.7."),
         };
         if self.dialect >= 6 {
             self.caps = LARGE;
@@ -550,6 +575,9 @@ impl Parser {
                         pay(&mut local, std::slice::from_ref(e))?;
                     }
                     pay(&mut local, &form.args)?;
+                    for corner in &form.corners {
+                        pay(&mut local, &corner.args)?;
+                    }
                     for list in [&form.material, &form.glow, &form.density].into_iter().flatten() {
                         pay(&mut local, list)?;
                     }
@@ -581,6 +609,11 @@ impl Parser {
                 }
                 Action::Group { body, .. } => charge(&caps, t, &mut total, body.cost, 1)?,
                 Action::Instance { body, .. } => charge(&caps, t, &mut total, body.cost, 1)?,
+                Action::Part { form, .. } => {
+                    if let Some(body) = &form.solids {
+                        charge(&caps, t, &mut total, body.cost, 1)?;
+                    }
+                }
                 _ => {}
             }
             statements.push(Statement { token, action, local });
@@ -592,6 +625,9 @@ impl Parser {
         let token = self.next().clone();
         let kind = token.raw.clone();
         let extended = (self.dialect >= 3 && ["component", "instance"].contains(&&*kind)) || (self.dialect >= 5 && &*kind == "if");
+        if self.dialect >= 7 && SOLIDS.contains(&&*kind) {
+            return token.hinted("SYNTAX", "Expected a statement or closing brace.", hints::usage(&kind));
+        }
         if !extended && !["param", "fn", "let", "group", "repeat", "part"].contains(&&*kind) {
             return token.fail("SYNTAX", "Expected a statement or closing brace.");
         }
@@ -722,20 +758,49 @@ impl Parser {
                 let body = self.block(child, depth + 1)?;
                 Ok((token, Action::Group { label, transforms, body }))
             }
-            _ => Ok((token, Action::Part { label, form: Box::new(self.part(scope)?) })),
+            _ => Ok((token, Action::Part { label, form: Box::new(self.part(scope, depth)?) })),
         }
     }
 
-    fn part(&mut self, scope: usize) -> Result<PartForm> {
+    /// The block after cut, union or intersect. Solids inside need no color.
+    fn solids(&mut self, scope: usize, depth: u32, op: &Token) -> Result<Block> {
+        if !self.is("{") {
+            return self.next().hinted("SYNTAX", "Expected '{'.", hints::usage(&op.raw));
+        }
+        let child = self.scope(Some(scope));
+        self.inside += 1;
+        let body = self.block(child, depth + 1)?;
+        self.inside -= 1;
+        Ok(body)
+    }
+
+    fn part(&mut self, scope: usize, depth: u32) -> Result<PartForm> {
         self.expect("=")?;
         let op = self.take(TokenType::Word)?;
-        let args = self.args(scope, 1)?;
-        let kinds = self.shape_kinds(&op, args.len())?;
+        let (mut args, mut kinds, mut corners, mut solids) = (vec![], vec![], vec![], None);
+        if self.dialect >= 7 && SOLIDS.contains(&&*op.raw) {
+            solids = Some(self.solids(scope, depth, &op)?);
+        } else {
+            let foreign = hints::foreign_solid(&op.raw, self.dialect);
+            if self.is("{") && foreign.is_some() {
+                return op.hinted("SHAPE", format!("Unknown operation {}.", op.raw), foreign);
+            }
+            (args, corners) = self.profile(scope, &op)?;
+            kinds = self.shape_kinds(&op, args.len())?;
+        }
         let drills = self.drills(scope, &op)?;
         let edge = self.edge(scope, &op, !drills.is_empty())?;
-        self.expect("color")?;
-        let (color_expr, color) =
-            if self.dialect >= 3 { (Some(self.expression(scope, 1, 0)?), "".into()) } else { (None, self.take(TokenType::Color)?.raw) };
+        let bare = self.inside > 0 && !self.is("color");
+        if !bare {
+            self.expect("color")?;
+        }
+        let (color_expr, color) = if bare {
+            (None, "".into())
+        } else if self.dialect >= 3 {
+            (Some(self.expression(scope, 1, 0)?), "".into())
+        } else {
+            (None, self.take(TokenType::Color)?.raw)
+        };
         let layered = self.dialect >= 6;
         let mut clause = |name: &'static str, since: Dialect, message: &str, fits: &dyn Fn(usize) -> bool| -> Result<Option<Vec<Expr>>> {
             let Some(token) = (self.dialect >= since).then(|| self.accept(name)).flatten() else { return Ok(None) };
@@ -750,7 +815,38 @@ impl Parser {
         let density = clause("density", 6, "density expects 1 argument.", &|n| n == 1)?;
         let transforms = self.transforms(scope)?;
         self.expect(";")?;
-        Ok(PartForm { op: op.raw, args, kinds, drills, edge, color, color_expr, material, glow, density, transforms })
+        Ok(PartForm { op: op.raw, solids, args, kinds, corners, drills, edge, color, color_expr, material, glow, density, transforms })
+    }
+
+    /// Arguments of a shape. A point of extrude or revolve may be followed by fillet or chamfer.
+    fn profile(&mut self, scope: usize, op: &Token) -> Result<(Vec<Expr>, Vec<CornerForm>)> {
+        let lead = match &*op.raw {
+            "extrude" => 1,
+            "revolve" => 2,
+            _ => 0,
+        };
+        if self.dialect < 7 || lead == 0 {
+            return Ok((self.args(scope, 1)?, vec![]));
+        }
+        self.expect("(")?;
+        let (mut args, mut corners) = (Vec::new(), Vec::new());
+        loop {
+            args.push(self.expression(scope, 1, 0)?);
+            let whole = args.len() > lead && (args.len() - lead) % 2 == 0;
+            if let (true, Some(kinds)) = (whole, edge_kinds(&self.next().raw)) {
+                let token = self.take(TokenType::Word)?;
+                let list = self.args(scope, 1)?;
+                if list.is_empty() || list.len() > kinds.len() {
+                    return token.hinted("ARITY", format!("{} expects {} arguments.", token.raw, kinds.len()), hints::usage(&token.raw));
+                }
+                corners.push(CornerForm { token, point: (args.len() - lead) / 2 - 1, args: list, kinds });
+            }
+            if self.accept(",").is_none() {
+                break;
+            }
+        }
+        self.expect(")")?;
+        Ok((args, corners))
     }
 
     fn shape_kinds(&self, token: &Token, count: usize) -> Result<Vec<Kind>> {
@@ -770,16 +866,35 @@ impl Parser {
             kinds[3] = Scalar;
             return Ok(kinds);
         }
-        let added = self.dialect >= 5 && SHAPES_05.contains(&name);
+        let added = (self.dialect >= 5 && SHAPES_05.contains(&name)) || (self.dialect >= 7 && SHAPES_07.contains(&name));
         if !added && !SHAPES.contains(&name) {
-            let known = SHAPES.iter().chain(SHAPES_05.iter().filter(|_| self.dialect >= 5)).chain(["pipe"].iter().filter(|_| self.dialect >= 6));
-            return token.hinted("SHAPE", format!("Unknown operation {name}."), hints::foreign_shape(name, known.clone().copied()).or_else(|| hints::nearest(name, known.copied())));
+            if let Some(hint) = hints::foreign_solid(name, self.dialect) {
+                return token.hinted("SHAPE", format!("Unknown operation {name}."), Some(hint));
+            }
+            let known = SHAPES
+                .iter()
+                .chain(SHAPES_05.iter().filter(|_| self.dialect >= 5))
+                .chain(["pipe"].iter().filter(|_| self.dialect >= 6))
+                .chain(SHAPES_07.iter().filter(|_| self.dialect >= 7));
+            return token.hinted(
+                "SHAPE",
+                format!("Unknown operation {name}."),
+                hints::foreign_shape(name, known.clone().copied()).or_else(|| hints::nearest(name, known.copied())),
+            );
         }
         if let Some(kinds) = signature(name) {
             if count != kinds.len() {
                 return token.hinted("ARITY", format!("{name} expects {} arguments.", kinds.len()), hints::usage(name));
             }
             return Ok(kinds.to_vec());
+        }
+        if name == "revolve" {
+            if count % 2 == 1 || !(8..=258).contains(&count) {
+                return token.hinted("ARITY", "revolve expects segments and an angle, followed by 3 to 128 points.", hints::usage(name));
+            }
+            let mut kinds = vec![Length; count];
+            (kinds[0], kinds[1]) = (Scalar, Angle);
+            return Ok(kinds);
         }
         let (min, max) = if name == "extrude" { (3, 128) } else { (2, 64) };
         if count % 2 == 0 || count < 2 * min + 1 || count > 2 * max + 1 {
@@ -792,20 +907,35 @@ impl Parser {
         Ok(kinds)
     }
 
+    fn at_hole(&self) -> bool {
+        (self.dialect >= 4 && (self.is("hole") || self.is("holes"))) || (self.dialect >= 7 && CROSS.contains(&&*self.next().raw))
+    }
+
     /// hole(radius, x, z, segments) or holes(index, count)(radius, x, z, segments).
     fn drills(&mut self, scope: usize, op: &Token) -> Result<Vec<Drill>> {
         let mut result = Vec::new();
-        while self.dialect >= 4 && (self.is("hole") || self.is("holes")) {
+        while self.at_hole() {
             let token = self.take(TokenType::Word)?;
-            if !["box", "cylinder", "extrude"].contains(&&*op.raw) {
-                return token.fail("SHAPE", "Holes require box, cylinder, extrude.");
+            let axis = if token.raw.ends_with('X') {
+                0
+            } else if token.raw.ends_with('Z') {
+                2
+            } else {
+                1
+            };
+            if axis == 1 && !["box", "cylinder", "extrude"].contains(&&*op.raw) {
+                let hint = (self.dialect >= 7).then(|| hints::usage("cut")).flatten();
+                return token.hinted("SHAPE", "Holes require box, cylinder, extrude.", hint);
+            }
+            if op.raw.starts_with("asset") {
+                return token.fail("SHAPE", "Holes cannot be made in an imported mesh.");
             }
             if result.len() >= MAX_HOLES {
                 return token.fail("LIMIT", format!("More than {MAX_HOLES} hole clauses."));
             }
             self.count_node(&token)?;
             let (mut inner, mut binding, mut count) = (scope, None, None);
-            if &*token.raw == "holes" {
+            if token.raw.starts_with("holes") {
                 self.expect("(")?;
                 inner = self.scope(Some(scope));
                 let word = self.take(TokenType::Word)?;
@@ -816,9 +946,13 @@ impl Parser {
             }
             let args = self.args(inner, 1)?;
             if args.len() != 4 {
-                return token.hinted("ARITY", format!("{} expects radius, x, z and segments.", token.raw), hints::usage(&token.raw));
+                return token.hinted(
+                    "ARITY",
+                    format!("{} expects radius, {} and segments.", token.raw, ["y, z", "x, z", "x, y"][axis]),
+                    hints::usage(&token.raw),
+                );
             }
-            result.push(Drill { token, binding, count, args, cost: Cost::default(), paid: 1 });
+            result.push(Drill { token, axis, binding, count, args, cost: Cost::default(), paid: 1 });
         }
         Ok(result)
     }
@@ -837,7 +971,7 @@ impl Parser {
         if args.len() != kinds.len() {
             return token.hinted("ARITY", format!("{} expects {} arguments.", token.raw, kinds.len()), hints::usage(&token.raw));
         }
-        if self.is("hole") || self.is("holes") {
+        if self.at_hole() {
             return self.next().fail("SHAPE", format!("{} cannot be combined with holes.", token.raw));
         }
         Ok(Some((args, kinds)))
@@ -1209,6 +1343,10 @@ pub struct Part {
     pub line: u32,
     pub column: u32,
     pub holes: Option<Vec<[f64; 4]>>,
+    /// Holes along X (0) or Z (2).
+    pub cross_holes: Option<Vec<(usize, [f64; 4])>>,
+    /// For cut, union and intersect: the solids of each statement in the block.
+    pub solids: Option<Vec<Vec<Part>>>,
     pub edge: Option<[f64; 2]>,
     /// Metalness, roughness and, when given, opacity.
     pub material: Option<Vec<f64>>,
@@ -1275,7 +1413,8 @@ impl<'a> Expander<'a> {
         args.iter().map(one).collect()
     }
 
-    fn holes(&mut self, form: &PartForm) -> Result<Vec<[f64; 4]>> {
+    /// Every hole with its axis.
+    fn holes(&mut self, form: &PartForm) -> Result<Vec<(usize, [f64; 4])>> {
         let mut result = Vec::new();
         for drill in &form.drills {
             let n = match &drill.count {
@@ -1294,7 +1433,7 @@ impl<'a> Expander<'a> {
                 for (k, arg) in drill.args.iter().enumerate() {
                     hole[k] = self.value(arg, if k == 3 { Scalar } else { Length })?;
                 }
-                result.push(hole);
+                result.push((drill.axis, hole));
             }
         }
         Ok(result)
@@ -1305,12 +1444,12 @@ impl<'a> Expander<'a> {
         charge(&self.program.caps, token, &mut self.spent.clone(), c, times)
     }
 
-    fn visit(&mut self, body: &Block, path: &str, stack: &mut Vec<Transform>, depth: u32) -> Result<()> {
+    fn visit(&mut self, body: &[Statement], path: &str, stack: &mut Vec<Transform>, depth: u32) -> Result<()> {
         if depth > 32 {
             return self.program.token.fail("LIMIT", "Expanded component/block depth exceeds 32.");
         }
         let caps = self.program.caps;
-        for Statement { token, action, local } in &body.statements {
+        for Statement { token, action, local } in body {
             charge(&caps, token, &mut self.spent, *local, 1)?;
             match action {
                 Action::Define => {}
@@ -1329,7 +1468,7 @@ impl<'a> Expander<'a> {
                     self.affordable(token, body.cost, n)?;
                     for i in 0..n {
                         self.values[*binding] = Some(Quantity::new(Scalar, i as f64));
-                        self.visit(body, &format!("{path}/{label}[{i}]"), stack, depth + 1)?;
+                        self.visit(&body.statements, &format!("{path}/{label}[{i}]"), stack, depth + 1)?;
                     }
                 }
                 Action::If { label, test, body, otherwise } => {
@@ -1337,12 +1476,12 @@ impl<'a> Expander<'a> {
                     if let Some(chosen) = chosen {
                         // Only the chosen block is paid for.
                         self.affordable(token, chosen.cost, 1)?;
-                        self.visit(chosen, &format!("{path}/{label}"), stack, depth + 1)?;
+                        self.visit(&chosen.statements, &format!("{path}/{label}"), stack, depth + 1)?;
                     }
                 }
                 Action::Group { label, transforms, body } => {
                     stack.push(self.transform(transforms)?);
-                    self.visit(body, &format!("{path}/{label}"), stack, depth + 1)?;
+                    self.visit(&body.statements, &format!("{path}/{label}"), stack, depth + 1)?;
                     stack.pop();
                 }
                 Action::Instance { label, parameters, body, args, transforms } => {
@@ -1353,11 +1492,11 @@ impl<'a> Expander<'a> {
                         self.values[*p] = Some(input);
                     }
                     stack.push(local);
-                    self.visit(body, &format!("{path}/{label}"), stack, depth + 1)?;
+                    self.visit(&body.statements, &format!("{path}/{label}"), stack, depth + 1)?;
                     stack.pop();
                 }
                 Action::Part { label, form } => {
-                    let part = self.part(token, format!("{path}/{label}"), form, stack)?;
+                    let part = self.part(token, format!("{path}/{label}"), form, stack, depth)?;
                     self.parts.push(part);
                 }
             }
@@ -1365,9 +1504,49 @@ impl<'a> Expander<'a> {
         Ok(())
     }
 
-    fn part(&mut self, token: &Token, id: String, form: &PartForm, stack: &[Transform]) -> Result<Part> {
+    /// The solids of cut, union or intersect, one list for each statement that makes any.
+    fn solids(&mut self, token: &Token, op: &str, body: &Block, id: &str, depth: u32) -> Result<Vec<Vec<Part>>> {
+        self.affordable(token, body.cost, 1)?;
+        let outside = std::mem::take(&mut self.parts);
+        let mut groups = Vec::new();
+        for (i, statement) in body.statements.iter().enumerate() {
+            self.visit(std::slice::from_ref(statement), id, &mut Vec::new(), depth + 1)?;
+            let made = std::mem::take(&mut self.parts);
+            if let Some(p) = made.iter().find(|p| p.transforms.iter().any(|t| t.spin != [0.0; 3])) {
+                let error = Error::new("SOLID", format!("A solid inside {op} cannot spin.")).at(p.line, p.column);
+                return Err(error.hint(Some("Put spin on the whole part, after the block.")));
+            }
+            if !made.is_empty() {
+                groups.push(made);
+            } else if op == "cut" && groups.is_empty() && !matches!(body.statements[i].action, Action::Value { .. }) {
+                let message = "The first solid in cut is the one that stays, and here it is missing.";
+                return statement.token.fail("SOLID", message);
+            }
+        }
+        self.parts = outside;
+        if groups.len() < 2 && (op != "union" || groups.iter().map(Vec::len).sum::<usize>() < 2) {
+            return token.hinted("SOLID", format!("{op} needs at least two solids in its block."), hints::usage(op));
+        }
+        Ok(groups)
+    }
+
+    fn part(&mut self, token: &Token, id: String, form: &PartForm, stack: &[Transform], depth: u32) -> Result<Part> {
         let local = self.transform(&form.transforms)?;
         let mut args = form.args.iter().zip(&form.kinds).map(|(a, k)| self.value(a, *k)).collect::<Result<Vec<_>>>()?;
+        if !form.corners.is_empty() {
+            let lead = if &*form.op == "extrude" { 1 } else { 2 };
+            let points: Vec<[f64; 2]> = args[lead..].chunks_exact(2).map(|p| [p[0], p[1]]).collect();
+            let mut corners = Vec::new();
+            for c in &form.corners {
+                let size = self.value(&c.args[0], c.kinds[0])?;
+                let steps = c.args.get(1).map(|a| self.value(a, Scalar)).transpose()?;
+                corners.push((c.point, size, steps, &*c.token.raw == "fillet"));
+            }
+            let place = &form.corners[0].token;
+            let shaped = crate::kernel::shape_corners(&points, &corners).map_err(|e| e.at(place.line, place.column))?;
+            args.truncate(lead);
+            args.extend(shaped.into_iter().flatten());
+        }
         if &*form.op == "assetPart" && args.len() == 1 {
             args.extend([0.0, 0.0]);
         }
@@ -1381,7 +1560,10 @@ impl<'a> Expander<'a> {
             }
             None => form.color.clone(),
         };
-        let holes = if form.drills.is_empty() { None } else { Some(self.holes(form)?) };
+        let (along_y, across): (Vec<_>, Vec<_>) = self.holes(form)?.into_iter().partition(|(axis, _)| *axis == 1);
+        let holes = (!along_y.is_empty()).then(|| along_y.into_iter().map(|(_, hole)| hole).collect());
+        let cross_holes = (!across.is_empty()).then_some(across);
+        let solids = form.solids.as_ref().map(|body| self.solids(token, &form.op, body, &id, depth)).transpose()?;
         let edge = match &form.edge {
             Some((list, kinds)) => {
                 let mut edge = [0.0, 1.0];
@@ -1405,17 +1587,32 @@ impl<'a> Expander<'a> {
             }
             None => None,
         };
-        Ok(Part { id, op: form.op.clone(), args, color, transforms, line: token.line, column: token.column, holes, edge, material, glow, density })
+        Ok(Part {
+            id,
+            op: form.op.clone(),
+            args,
+            color,
+            transforms,
+            line: token.line,
+            column: token.column,
+            holes,
+            cross_holes,
+            solids,
+            edge,
+            material,
+            glow,
+            density,
+        })
     }
 }
 
 /// Check a program and expand it into a flat list of parts.
 pub fn compile(source: &str) -> Result<Plan> {
-    let parser = Parser { tokens: lex(source)?, at: 0, nodes: 0, dialect: 2, caps: STANDARD, scopes: vec![], bindings: vec![] };
+    let parser = Parser { tokens: lex(source)?, at: 0, nodes: 0, dialect: 2, inside: 0, caps: STANDARD, scopes: vec![], bindings: vec![] };
     let program = parser.parse()?;
     let mut expander =
         Expander { program: &program, source, values: vec![None; program.bindings], spent: Cost::default(), params: vec![], parts: vec![] };
-    expander.visit(&program.body, &program.scene, &mut Vec::new(), 0)?;
+    expander.visit(&program.body.statements, &program.scene, &mut Vec::new(), 0)?;
     if expander.parts.is_empty() {
         return program.token.fail("EMPTY", "Scene must produce at least one part.");
     }

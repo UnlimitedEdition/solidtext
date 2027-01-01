@@ -23,6 +23,10 @@ source text
 | `kernel.rs` | every shape, and the choice between plain, perforated and edge-treated |
 | `perforated.rs` | plates and profiles with through holes along Y |
 | `rounded.rs` | chamfers and fillets |
+| `solid.rs` | cut, union, intersect and holes along X and Z: the order of the steps, and the checks after each one |
+| `boolean.rs` | where two solids pass through each other, and what stays |
+| `faces.rs` | clean flat faces from the result |
+| `turned.rs` | `revolve`, `thread`, `spring`, `knurl` |
 | `pipe.rs` | a round section along a path, with bends |
 | `profile.rs` | triangles for one simple outline |
 | `predicates.rs` | exact answers to "left or right of this line?", so rounding cannot break a shape |
@@ -50,7 +54,7 @@ source text
 
 | Command | Checks |
 |---|---|
-| `cargo test` in `rust/` | the core alone |
+| `cargo test` in `rust/` | the core alone; `solids_random.rs` compares random cuts with a separate calculation, and more with `ROUNDS=20000` |
 | `npm test` | language, shapes, files, documentation, and the Rust core against the older version in `reference/` |
 
 `npm test` uses `lib/solidtext.wasm`. Run `rust/build-wasm.sh` first, or you are testing the old core.

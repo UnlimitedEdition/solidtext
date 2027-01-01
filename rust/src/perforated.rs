@@ -10,7 +10,7 @@ use std::f64::consts::PI;
 pub const MAX_HOLES: usize = 64;
 pub const MAX_POINTS: usize = 2048;
 
-fn winding(p: &[P2], code: &'static str) -> Result<i32> {
+pub fn winding(p: &[P2], code: &'static str) -> Result<i32> {
     // The lowest, then leftmost vertex is convex, so its turn gives the sign.
     let n = p.len();
     let mut k = 0;
@@ -35,7 +35,7 @@ fn winding(p: &[P2], code: &'static str) -> Result<i32> {
     }
 }
 
-fn contains(ring: &[P2], p: P2) -> bool {
+pub fn contains(ring: &[P2], p: P2) -> bool {
     let mut inside = false;
     for i in 0..ring.len() {
         let (a, b) = (ring[(i + ring.len() - 1) % ring.len()], ring[i]);
@@ -153,6 +153,29 @@ fn bridge(p: &[P2], ring: &mut Vec<usize>, holes: &mut Vec<Vec<usize>>) -> Resul
     Ok(())
 }
 
+/// The same for faces with very many holes: take the hole that reaches furthest
+/// along the first axis, and try the closest points of the outline first.
+fn bridge_next(p: &[P2], ring: &mut Vec<usize>, holes: &mut Vec<Vec<usize>>) -> Result<()> {
+    let reach = |h: &Vec<usize>| h.iter().fold(f64::NEG_INFINITY, |m, v| m.max(p[*v][0]));
+    let h = (0..holes.len()).fold(0, |best, i| if reach(&holes[i]) > reach(&holes[best]) { i } else { best });
+    let mut corners: Vec<usize> = (0..holes[h].len()).collect();
+    corners.sort_by(|a, b| p[holes[h][*b]][0].total_cmp(&p[holes[h][*a]][0]).then(a.cmp(b)));
+    for m in corners {
+        let b = holes[h][m];
+        let far = |k: usize| (p[ring[k]][0] - p[b][0]) * (p[ring[k]][0] - p[b][0]) + (p[ring[k]][1] - p[b][1]) * (p[ring[k]][1] - p[b][1]);
+        let mut order: Vec<(f64, usize)> = (0..ring.len()).map(|k| (far(k), k)).collect();
+        order.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+        let fits = |k: usize| opens_toward(p, ring, k, p[b]) && clear(p, ring, ring[k], b) && holes.iter().all(|r| clear(p, r, ring[k], b));
+        if let Some((_, k)) = order.into_iter().find(|(_, k)| fits(*k)) {
+            let hole = holes.swap_remove(h);
+            let cut: Vec<usize> = hole[m..].iter().chain(&hole[..=m]).chain([&ring[k]]).copied().collect();
+            ring.splice(k + 1..k + 1, cut);
+            return Ok(());
+        }
+    }
+    fail("G_PROFILE", "Cannot connect a hole to the outer contour.")
+}
+
 fn clip(p: &[P2], ring: &[usize]) -> Result<Vec<[usize; 3]>> {
     let n = ring.len();
     let mut next: Vec<usize> = (0..n).map(|i| (i + 1) % n).collect();
@@ -250,6 +273,22 @@ fn relax(p: &[P2], triangles: &mut [[usize; 3]]) {
     }
 }
 
+/// Triangles between an outline and its holes. Material is on the left of every ring.
+pub fn fill(points: &[P2], rings: &[Vec<usize>], many: bool) -> Result<Vec<[usize; 3]>> {
+    let mut outline = rings[0].clone();
+    let mut holes = rings[1..].to_vec();
+    while !holes.is_empty() {
+        if many {
+            bridge_next(points, &mut outline, &mut holes)?;
+        } else {
+            bridge(points, &mut outline, &mut holes)?;
+        }
+    }
+    let mut triangles = clip(points, &outline)?;
+    relax(points, &mut triangles);
+    Ok(triangles)
+}
+
 pub fn prism(height: f64, contours: &[Vec<P2>]) -> Result<Mesh> {
     let total: usize = contours.iter().map(Vec::len).sum();
     if total > MAX_POINTS {
@@ -273,13 +312,7 @@ pub fn prism(height: f64, contours: &[Vec<P2>]) -> Result<Mesh> {
         }
         rings.push(ring);
     }
-    let mut outline = rings[0].clone();
-    let mut holes = rings[1..].to_vec();
-    while !holes.is_empty() {
-        bridge(&points, &mut outline, &mut holes)?;
-    }
-    let mut triangles = clip(&points, &outline)?;
-    relax(&points, &mut triangles);
+    let triangles = fill(&points, &rings, false)?;
     let mut mesh = Mesh::default();
     for y in [-height / 2.0, height / 2.0] {
         mesh.positions.extend(points.iter().map(|[x, z]| [*x, y, *z]));

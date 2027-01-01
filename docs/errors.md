@@ -19,7 +19,9 @@ The compiler stops at the first mistake and reports `file:line:column CODE messa
 | `SOURCE` | The text is too long or not valid | At most 32 KB |
 | `PARAM` | An override is unknown or has the wrong unit | Use the declared name and a value such as `1600mm` |
 | `ERROR` | Anything without its own code | Read the message |
-| codes starting with `G_` | The shape cannot be made | Read the hint; for a hole it gives the largest radius that fits |
+| codes starting with `G_` | The shape cannot be made | Read the hint; for a hole it gives the largest radius that fits, for a rounded joint a smaller one that works |
+
+When solids in a `cut`, `union` or `intersect` block fail, the message names the two statements that meet there and the place, in the coordinates used inside the block. With `--json` these are `solids` and `near`, for example `"near":[-22.27,14,-22],"solids":["base","barrel"]`.
 
 ## Example
 

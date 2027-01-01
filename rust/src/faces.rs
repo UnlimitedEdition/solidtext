@@ -443,11 +443,11 @@ impl Shaper {
                     0 => {}
                     1 => [&mut forth, &mut backward][side].push(group[0]),
                     -1 => [&mut backward, &mut forth][side].push(back),
-                    _ => return Err(touching()),
+                    _ => return Err(touching().near(self.points[a as usize])),
                 }
             }
             if forth.len() != backward.len() {
-                return Err(touching());
+                return Err(touching().near(self.points[a as usize]));
             }
             made.extend(forth.iter().zip(&backward).filter(|(l, r)| l != r).map(|(l, r)| Edge { a, b, left: *l, right: *r }));
         }
@@ -512,7 +512,7 @@ impl Shaper {
             let mut to = first;
             loop {
                 let (from, v) = (*ring.last().expect("not empty"), to);
-                let Some(ways) = next.get_mut(&v) else { return Err(touching()) };
+                let Some(ways) = next.get_mut(&v) else { return Err(touching().near(self.points[v as usize])) };
                 let mut best = 0;
                 if ways.len() > 1 {
                     // The inside of this corner lies clockwise from where the loop came.
@@ -542,6 +542,21 @@ impl Shaper {
         Ok(loops)
     }
 
+    /// The middle of the shortest side of some loops. A face that cannot be filled has its problem there.
+    fn narrow<'a>(&self, loops: impl IntoIterator<Item = &'a Vec<u32>>) -> V3 {
+        let mut best = (f64::INFINITY, [0.0; 3]);
+        for l in loops {
+            for (k, a) in l.iter().enumerate() {
+                let [a, b] = [*a, l[(k + 1) % l.len()]].map(|v| self.points[v as usize]);
+                let way = sub(b, a);
+                if dot(way, way) < best.0 {
+                    best = (dot(way, way), add(a, way, 0.5));
+                }
+            }
+        }
+        best.1
+    }
+
     fn triangles(&mut self) -> Result<Vec<(u32, [u32; 3])>> {
         let mut result = Vec::new();
         let map = self.faces();
@@ -552,11 +567,12 @@ impl Shaper {
             let (u, v) = across(self.planes[face as usize].n);
             let flat = |p: u32| -> P2 { [self.points[p as usize][u], self.points[p as usize][v]] };
             let loops = self.loops(face, list, &flat)?;
-            if loops.iter().any(|l| l.len() < 3) {
-                return Err(touching());
+            if let Some(l) = loops.iter().find(|l| l.len() < 3) {
+                return Err(touching().near(self.narrow([l])));
             }
             let shapes: Vec<Vec<P2>> = loops.iter().map(|l| l.iter().map(|p| flat(*p)).collect()).collect();
-            let signs = shapes.iter().map(|s| winding(s, "G_SOLID")).collect::<Result<Vec<_>>>().map_err(|_| touching())?;
+            let sign = |(s, l): (&Vec<P2>, &Vec<u32>)| winding(s, "G_SOLID").map_err(|_| touching().near(self.narrow([l])));
+            let signs = shapes.iter().zip(&loops).map(sign).collect::<Result<Vec<_>>>()?;
             let size = |i: usize| {
                 let [low, high] = bounds(shapes[i].iter().map(|p| [p[0], p[1], 0.0]));
                 (high[0] - low[0]) * (high[1] - low[1])
@@ -569,7 +585,9 @@ impl Shaper {
                     let free = loops[hole].iter().position(|v| !loops[*o].contains(v));
                     free.is_some_and(|k| contains(&shapes[*o], shapes[hole][k]))
                 });
-                let Some(nearest) = around.reduce(|a, b| if size(b) < size(a) { b } else { a }) else { return Err(touching()) };
+                let Some(nearest) = around.reduce(|a, b| if size(b) < size(a) { b } else { a }) else {
+                    return Err(touching().near(self.narrow([&loops[hole]])));
+                };
                 groups.get_mut(&nearest).expect("outer").push(hole);
             }
             for group in groups.into_values() {
@@ -586,9 +604,9 @@ impl Shaper {
                 let rings: Vec<Vec<usize>> = group.iter().map(|i| loops[*i].iter().map(number).collect()).collect();
                 let places: Vec<P2> = names.iter().map(|v| flat(*v)).collect();
                 if !separate(&places, &rings) {
-                    return Err(touching());
+                    return Err(touching().near(self.narrow(group.iter().map(|i| &loops[*i]))));
                 }
-                let filled = fill(&places, &rings, true).map_err(|_| touching())?;
+                let filled = fill(&places, &rings, true).map_err(|_| touching().near(self.narrow(group.iter().map(|i| &loops[*i]))))?;
                 result.extend(filled.into_iter().map(|t| (face, t.map(|i| names[i]))));
             }
         }
@@ -619,6 +637,24 @@ pub fn tolerance(points: &[V3]) -> f64 {
     (size * 1e-6).max(1e-5)
 }
 
+/// Two triangles on the same three points that look in opposite directions are a sheet
+/// without thickness. It encloses nothing, and without it the surface is still closed.
+fn without_flakes(triangles: Vec<(u32, [u32; 3])>) -> Vec<(u32, [u32; 3])> {
+    // Each triangle from its lowest point on, so that equal ones read the same.
+    let turned = |[a, b, c]: [u32; 3]| {
+        if a < b && a < c {
+            [a, b, c]
+        } else if b < c {
+            [b, c, a]
+        } else {
+            [c, a, b]
+        }
+    };
+    let all: Set<[u32; 3]> = triangles.iter().map(|(_, t)| turned(*t)).collect();
+    let flake = |t: [u32; 3]| all.contains(&turned([t[0], t[2], t[1]]));
+    triangles.into_iter().filter(|(_, t)| !flake(*t)).collect()
+}
+
 /// Points and edges as the combination left them, to a clean closed solid.
 pub fn tidy(points: Vec<V3>, edges: Vec<Edge>, planes: Vec<Plane>) -> Result<Body> {
     let mut s = Shaper { tolerance: tolerance(&points), points, edges, planes, faces: None };
@@ -630,7 +666,7 @@ pub fn tidy(points: Vec<V3>, edges: Vec<Edge>, planes: Vec<Plane>) -> Result<Bod
     }
     s.straighten();
     check_budget(0, 2 * s.edges.len() / 3)?;
-    let triangles = s.triangles()?;
+    let triangles = without_flakes(s.triangles()?);
 
     // Keep only what is used, in a stable order.
     let (mut place, mut plane_of) = (vec![u32::MAX; s.points.len()], vec![u32::MAX; s.planes.len()]);

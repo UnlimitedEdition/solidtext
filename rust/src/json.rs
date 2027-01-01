@@ -33,7 +33,9 @@ fn option(v: Option<f64>) -> String {
 pub fn error(e: &Error) -> String {
     let hint = e.hint.as_ref().map_or(String::new(), |h| format!(",\"hint\":{}", quote(h)));
     let fit = e.fit.map_or(String::new(), |(hole, radius)| format!(",\"fit\":{{\"hole\":{hole},\"radius\":{}}}", text(radius)));
-    format!("{{\"code\":\"{}\",\"line\":{},\"column\":{},\"message\":{}{hint}{fit}}}", e.code, e.line, e.column, quote(&e.message))
+    let place = e.place.as_ref().filter(|p| !p.solids.is_empty());
+    let place = place.map_or(String::new(), |p| format!(",\"near\":{},\"solids\":{}", numbers(&p.at), list(&p.solids, |s| quote(s))));
+    format!("{{\"code\":\"{}\",\"line\":{},\"column\":{},\"message\":{}{hint}{fit}{place}}}", e.code, e.line, e.column, quote(&e.message))
 }
 
 fn param(p: &Param) -> String {

@@ -13,7 +13,7 @@ You do not need to write Rust to help: a model you could not make, or a new exam
 | Syntax colors for VS Code or another editor | a new folder, from the words in `reserved()` | JSON |
 | More repairs for words people bring from other tools, as `cube` and `translate` have now | `rust/src/hints.rs` | a little Rust |
 | An exporter for OBJ or 3MF | next to `rust/src/stl.rs` | Rust |
-| Errors that say where a joint fails, and other ideas from [four agents' notes](docs/agent-review.md#what-to-improve-first) | `rust/src/solid.rs`, `rust/src/blend.rs` | Rust |
+| A box that runs into the bore of a tube and cannot be rounded, and other ideas from [four agents' notes](docs/agent-review.md#what-to-improve-first) | `rust/src/solid.rs`, `rust/src/blend.rs` | Rust |
 
 Open an issue first if the task takes more than an evening, so that two people do not do the same.
 

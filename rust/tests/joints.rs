@@ -94,3 +94,54 @@ fn clear_answers_when_it_cannot_be_done() {
     let old = open(&format!("solidtext 0.7; scene S {{ part p = {plain} fillet(2mm, 4) color #ffffff; }}"), &[]).unwrap_err();
     assert!(old.to_string().contains("solidtext 0.8"), "{old}");
 }
+
+#[test]
+fn a_joint_does_not_depend_on_a_lucky_radius() {
+    // 1.5 was refused while 1.4 and 1.6 were not: the rim ran exactly along an edge.
+    let rib = "union { part wall = box(91.8mm,82mm,80mm) at(0mm,41mm,0mm); part rib = extrude(8mm,0mm,0mm,38mm,0mm,38mm,2mm,0mm,70mm) at(43.2mm,14mm,0mm) rotate(-90deg,0deg,0deg); }";
+    let block = "union { part base = box(258mm,14mm,88mm) at(0mm,7mm,0mm); part neck = box(91.8mm,82mm,80mm) at(0mm,41mm,0mm); part barrel = cylinder(54mm,94mm,96) at(0mm,84mm,0mm) rotate(90deg,0deg,0deg); }";
+    for (body, radii) in [(rib, [1.25, 1.4, 1.5, 1.6, 2.0]), (block, [1.75, 1.9, 2.0, 2.1, 2.25])] {
+        let sharp = good(body).volume();
+        // What is added grows with the square of the radius.
+        let share = radii.map(|r| (good(&format!("{body} fillet({r}mm, 6)")).volume() - sharp) / (r * r));
+        for s in share {
+            within(s, share[0], 0.01 * share[0]);
+        }
+    }
+}
+
+#[test]
+fn an_error_names_the_two_solids_and_the_place() {
+    // The barrel dips 2 mm into the base, so its side meets the base almost flat.
+    let dip = "union { part post = box(10mm,30mm,10mm) at(70mm,15mm,0mm); part base = box(158mm,14mm,44mm) at(0mm,7mm,0mm); part barrel = cylinder(34mm,50mm,96) at(0mm,46mm,0mm) rotate(90deg,0deg,0deg); } fillet(1mm, 6)";
+    let e = build(dip).unwrap_err();
+    assert!(e.message.contains("between base and barrel"), "{e}");
+    assert!(!e.hint.as_ref().unwrap().contains("works"), "a smaller radius does not help: {e}");
+    let place = e.place.unwrap();
+    within(place.at[1], 14.0, 1.0);
+    within(place.at[0].abs(), (34f64.powi(2) - 32f64.powi(2)).sqrt(), 1.5);
+
+    // The same with a neck that is nearer to the place than the barrel is.
+    let neck = "union { part base = box(158mm,14mm,44mm) at(0mm,7mm,0mm); part neck = box(57.8mm,44mm,36mm) at(0mm,22mm,0mm); part barrel = cylinder(34mm,50mm,96) at(0mm,46mm,0mm) rotate(90deg,0deg,0deg); } fillet(3mm, 6)";
+    let e = build(neck).unwrap_err();
+    assert_eq!(e.place.as_ref().unwrap().solids, ["base", "barrel"], "{e}");
+
+    // Two blocks that share only an edge, also when one comes from a repeat and the block is turned.
+    let edge = "union { part a = box(20mm,20mm,20mm); repeat leg(i, 2) { part b = box(20mm,20mm,20mm) at(20mm * (i * 2 - 1),20mm,0mm); } }";
+    let e = open(&format!("solidtext 0.8; scene S {{ part p = {edge} color #ffffff at(500mm,0mm,0mm); }}"), &[]).unwrap_err();
+    let place = e.place.clone().unwrap();
+    assert_eq!(place.solids, ["a", "leg"], "{e}");
+    within(place.at[0].abs(), 10.0, 1e-6);
+    within(place.at[1], 10.0, 1e-6);
+}
+
+#[test]
+fn a_radius_in_the_hint_works() {
+    let rib = |r: f64| {
+        format!("union {{ part wall = box(117.3mm,97mm,113mm) at(0mm,48.5mm,0mm); part rib = extrude(8mm,0mm,0mm,38mm,0mm,38mm,2mm,0mm,85mm) at(55.2mm,14mm,0mm) rotate(-90deg,0deg,0deg); }} fillet({r}mm, 6)")
+    };
+    let hint = build(&rib(5.0)).unwrap_err().hint.unwrap();
+    let r: f64 = hint.strip_prefix("fillet(").and_then(|h| h.split("mm").next()).expect(&hint).parse().unwrap();
+    assert!(r < 5.0);
+    good(&rib(r));
+}

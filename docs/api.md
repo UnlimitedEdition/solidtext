@@ -25,7 +25,7 @@ else writeFileSync('table.glb', toGLB(source, { params: { length: '1600mm' } }))
 | `build(source, { params, previous })` | The scene with a mesh for every part. Equal shapes share one mesh, also with the `previous` scene |
 
 - `params` maps names to text values with a unit, such as `{ width: '1600mm', bolts: 6 }`. A plain number is accepted only for a parameter without a unit.
-- `errors[0]` has `code`, `line`, `column`, `message` and often `hint`. All functions except `check` throw an error with the same fields.
+- `errors[0]` has `code`, `line`, `column`, `message` and often `hint`. When solids in a block fail, `solids` has their names and `near` the place inside the block. All functions except `check` throw an error with the same fields.
 - `stats` has `scene`, `parts`, `triangles`, `bounds` (`[min, max]` in mm), `volume` (mm3) and `parameters`.
 
 ## In the browser

@@ -1,6 +1,6 @@
 //! Closed triangle meshes in millimetres, and the proof that they are closed.
 use crate::error::{Error, Result};
-use crate::num::{single, V3};
+use crate::num::{add, hypot, scale, single, sub, V3};
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
@@ -217,6 +217,14 @@ fn examine(mesh: &Mesh, several: bool) -> Result<Stats> {
     let mut unique: Set<u64> = Set::default();
     unique.reserve(faces);
     let wide = n as u64;
+    // A long thin triangle has its problem at its shortest side, not at a far corner.
+    let middle = |t: &[u32]| {
+        let side = |k: usize| [t[k], t[(k + 1) % 3]].map(|v| positions[v as usize]);
+        let length = |k: usize| if t[k] == t[(k + 1) % 3] { f64::INFINITY } else { hypot(&sub(side(k)[1], side(k)[0])) };
+        let [a, b] = side((1..3).fold(0, |best, k| if length(k) < length(best) { k } else { best }));
+        scale(add(a, b, 1.0), 0.5)
+    };
+    let bad = |t: &[u32], message: &str| Err(Error::new("G_MESH", message).near(middle(t)));
     for (f, t) in indices.chunks_exact(3).enumerate() {
         let base = 3 * f;
         if t.iter().any(|v| *v as usize >= n) {
@@ -226,14 +234,14 @@ fn examine(mesh: &Mesh, several: bool) -> Result<Stats> {
         let (low, high) = (a.min(b).min(c), a.max(b).max(c));
         let mid = a + b + c - low - high;
         if mid == low || mid == high {
-            return fail("G_MESH", "Triangle repeats a vertex.");
+            return bad(t, "Triangle repeats a vertex.");
         }
         if !unique.insert((u64::from(low) * wide + u64::from(mid)) * wide + u64::from(high)) {
-            return fail("G_MESH", "Duplicate triangle.");
+            return bad(t, "Duplicate triangle.");
         }
         let (a, b, c) = (a as usize, b as usize, c as usize);
-        let normal = source.face(positions[a], positions[b], positions[c], "G_MESH")?;
-        let narrow = preview.face(rounded[a], rounded[b], rounded[c], "G_PRECISION")?;
+        let normal = source.face(positions[a], positions[b], positions[c], "G_MESH").map_err(|e| e.near(middle(t)))?;
+        let narrow = preview.face(rounded[a], rounded[b], rounded[c], "G_PRECISION").map_err(|e| e.near(middle(t)))?;
         if !(crate::num::dot(normal, narrow) > 0.0) {
             return fail("G_PRECISION", "A face changes orientation at binary32 precision.");
         }
@@ -248,10 +256,10 @@ fn examine(mesh: &Mesh, several: bool) -> Result<Stats> {
                 Entry::Occupied(slot) => {
                     let other = *slot.get();
                     if twin[other as usize] != NONE {
-                        return fail("G_MESH", "Edge has more than two incident faces.");
+                        return bad(&[u, v, u], "Edge has more than two incident faces.");
                     }
                     if indices[other as usize] == u {
-                        return fail("G_MESH", "Adjacent faces have inconsistent winding.");
+                        return bad(&[u, v, u], "Adjacent faces have inconsistent winding.");
                     }
                     twin[e] = other;
                     twin[other as usize] = e as u32;

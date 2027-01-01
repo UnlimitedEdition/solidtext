@@ -72,9 +72,13 @@ Alpha. The language can still change. There are no textures, and GLB files canno
 
 Questions and bugs: [issues](https://github.com/UnlimitedEdition/solidtext/issues) or kontakt@toske.gradovi.rs. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
-## Help build it
+## Open call: help build it
 
-Solidtext is young, and the next steps are decided by real models. [Tell us what you could not make](https://github.com/UnlimitedEdition/solidtext/issues/new/choose), or take one of the [good first tasks](CONTRIBUTING.md#good-first-tasks); some need no Rust at all.
+The goal is a language in which a 3D part is simpler to write than in Three.js: you say what the part is, and the language takes care of the mesh, the units and the mistakes. There is still much to do, and everyone who wants to get there is welcome.
+
+- **You make things:** [tell us what you could not make](https://github.com/UnlimitedEdition/solidtext/issues/new/choose). The next steps are decided by real models.
+- **You write code:** take one of the [good first tasks](CONTRIBUTING.md#good-first-tasks) or a wish from [the list of four agents](docs/agent-review.md#what-to-improve-first). Rust helps, but some tasks need none.
+- **You know builds and releases:** packages for npm and crates.io, ready programs for Windows, Linux and macOS, and faster tests are all open.
 
 ## License
 

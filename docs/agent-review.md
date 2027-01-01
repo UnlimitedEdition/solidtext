@@ -7,20 +7,20 @@ On 1 January 2027 the author of Solidtext asked four AI agents to say what it is
 | [First](#first-agent-a-flanged-housing) | a flanged housing from a drawing | yes, rounded joints (0.8) |
 | [Second](#second-agent-a-connecting-rod-and-a-drill-chuck) | a connecting rod and a drill chuck from drawings | yes, most of 0.7 |
 | [Third](#third-agent-an-exhaust-manifold-and-the-speed-of-the-core) | an exhaust manifold from a drawing | yes, its speed |
-| [Fourth](#fourth-agent-a-pillow-block-and-the-language-as-a-language) | a pillow block, without a drawing | no |
+| [Fourth](#fourth-agent-a-pillow-block-and-the-language-as-a-language) | a pillow block, without a drawing | no, only after writing |
 
-**How much this is worth.** Three of the four worked on the core, and the third and fourth had read the earlier notes. They are also the same kind of AI assistant. Their agreement is a good list of things to fix, not independent proof that the language is good. A note from a person or a different model would be worth more: [open an issue](https://github.com/UnlimitedEdition/solidtext/issues).
+**How much this is worth.** Three of the four had worked on the core before they wrote, and the third and fourth had read the earlier notes. They are also the same kind of AI assistant. Their agreement is a good list of things to fix, not independent proof that the language is good. A note from a person or a different model would be worth more: [open an issue](https://github.com/UnlimitedEdition/solidtext/issues).
 
 **What they agree on:** the language is easy to write, units and `check` catch many mistakes early, and it suits mechanical parts with known dimensions. When geometry fails, the message does not help enough.
 
 ## What to improve first
 
-The wishes of all four, in one list. Each is open, and a good place to join in.
+The wishes of all four, in one list. The first is done; each of the others is open, and a good place to join in.
 
 | | Wish | Asked by |
 |---|---|---|
-| 1 | Say where geometry fails: which two solids, and the coordinates | all four |
-| 2 | Rounded joints that do not depend on a lucky radius ([example](#a-joint-that-fails-at-one-radius)), and a box that runs into the bore of a tube | first, fourth |
+| 1 | Done: say where geometry fails, which two solids and the coordinates | all four |
+| 2 | A box that runs into the bore of a tube cannot be rounded. Joints that [fail at one radius](#a-joint-that-fails-at-one-radius) are rare now, but not gone | first, fourth |
 | 3 | Place a solid by a face or against another solid, and lay a profile along X or Z, without calculating | first, second, fourth |
 | 4 | Dimensions inside the program, for example `expect`, so that `check` reports a difference from the drawing | first, fourth |
 | 5 | A range for each `param`, and a check of the whole range | fourth |
@@ -142,7 +142,7 @@ After I corrected both, I moved the shaft from 15 mm to 120 mm in steps of 5. Th
 
 ### A joint that fails at one radius
 
-While looking for the cause I found something the earlier notes do not mention. This joint is built with a radius of 1, 2 or 3 mm, and refused with 1.5 mm:
+While looking for the cause I found something the earlier notes do not mention. This joint was built with a radius of 1, 2 or 3 mm, and refused with 1.5 mm:
 
 ```solidtext
 solidtext 0.8;
@@ -155,7 +155,9 @@ scene Joint {
 }
 ```
 
-So "use a smaller radius" is not always true, and a slider can stop working in the middle of its range. I did not look for the cause in [`blend.rs`](../rust/src/blend.rs).
+So "use a smaller radius" is not always true, and a slider can stop working in the middle of its range.
+
+**Later the same day** I repaired this, so from here on I have changed the core too. The edge of the rounding ran exactly along an edge of the solid and left a sheet without thickness. On 18 joints with 61 radii each, from 0.5 to 3.5 mm, 61 of 1098 were refused before and 5 after. So it is rare now, not gone. A box in the bore of a tube still fails almost always. The message for my pillow block is now: "The joint between base and barrel cannot be rounded with this radius, near x = -22.27mm, y = 14mm, z = -22mm inside the block." With that I would have needed a minute.
 
 ### How it looks to me as a language
 

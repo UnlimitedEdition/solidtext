@@ -22,7 +22,27 @@ const SIDE: usize = 3;
 /// The second number is how far the arc goes on below the surface: that puts the rim
 /// exactly on the contact, which is best on round faces and worst on a sharp edge.
 /// Then the joint is also taken where it is nearest, without looking for corners.
-pub const DEPTHS: [[f64; 2]; 7] = [[0.02, 0.0], [0.02, 0.3], [0.031, 0.0], [0.013, 0.2], [0.013, 0.0], [0.047, 0.4], [0.0083, 0.0]];
+/// The third number shortens the steps of the ball: attempts at the same places would
+/// meet the same edge in the same way, and fail together. The last number changes the
+/// radius by less than a thousandth, for a rim that runs exactly along an edge. The
+/// flat pieces of a quarter turn in 16 steps differ from it by more than that.
+pub const TRIES: [[f64; 4]; 15] = [
+    [0.02, 0.0, 1.0, 1.0],
+    [0.02, 0.3, 1.0, 1.0],
+    [0.031, 0.0, 1.0, 1.0],
+    [0.013, 0.2, 1.0, 1.0],
+    [0.013, 0.0, 1.0, 1.0],
+    [0.047, 0.4, 1.0, 1.0],
+    [0.0083, 0.0, 1.0, 1.0],
+    [0.02, 0.0, 0.87, 1.0],
+    [0.02, 0.3, 0.73, 1.0],
+    [0.013, 0.0, 0.61, 1.0],
+    [0.02, 0.0, 1.0, 0.9995],
+    [0.02, 0.3, 0.87, 1.0005],
+    [0.031, 0.0, 0.73, 0.9992],
+    [0.013, 0.2, 0.61, 1.0008],
+    [0.02, 0.2, 0.47, 0.9995],
+];
 
 fn stuck() -> Error {
     Error::new("G_SOLID", "A ball of this radius cannot roll along the whole joint.")
@@ -38,7 +58,7 @@ struct Near {
 }
 
 /// The nearest point of a triangle (after Ericson, "Real-Time Collision Detection").
-fn on_triangle(p: V3, [a, b, c]: [V3; 3]) -> V3 {
+pub fn on_triangle(p: V3, [a, b, c]: [V3; 3]) -> V3 {
     let (ab, ac, ap) = (sub(b, a), sub(c, a), sub(p, a));
     let (d1, d2) = (dot(ab, ap), dot(ac, ap));
     if d1 <= 0.0 && d2 <= 0.0 {
@@ -106,7 +126,7 @@ impl<'a> Skin<'a> {
             }
             reach *= 3.0;
         }
-        Err(stuck())
+        Err(stuck().near(p))
     }
 }
 
@@ -186,6 +206,8 @@ struct Roller<'a> {
     steps: usize,
     deep: f64,
     further: f64,
+    /// Length of the steps along the joint, as a part of the usual one.
+    pace: f64,
 }
 
 impl Roller<'_> {
@@ -224,7 +246,7 @@ impl Roller<'_> {
     /// Follow the joint until it closes, ends or fades out.
     fn follow(&self, start: Ball, sign: f64, work: &mut Work) -> Result<Path> {
         let r = self.r;
-        let (mut balls, mut now, mut h) = (vec![start], start, 0.2 * r);
+        let (mut balls, mut now, mut h) = (vec![start], start, 0.2 * r * self.pace);
         let (mut corner, mut travelled) = (0, 0.0);
         while balls.len() < MAX_SECTIONS {
             let way = now.way(sign);
@@ -235,7 +257,7 @@ impl Roller<'_> {
                 }
                 h /= 2.0;
                 if h < 0.005 * r {
-                    return Err(stuck());
+                    return Err(stuck().near(now.centre));
                 }
                 continue;
             };
@@ -246,19 +268,19 @@ impl Roller<'_> {
                 if other.likeness(&now) > 0.9995 {
                     h /= 2.0;
                     if h < 0.005 * r {
-                        return Err(stuck());
+                        return Err(stuck().near(now.centre));
                     }
                     continue;
                 }
                 corner += 1;
                 if corner > 8 {
-                    return Err(stuck());
+                    return Err(stuck().near(now.centre));
                 }
                 if other.faded() {
                     return Ok(Path { balls, closed: false });
                 }
                 balls.push(other);
-                (now, h) = (other, 0.2 * r);
+                (now, h) = (other, 0.2 * r * self.pace);
                 continue;
             }
             let off = hypot(&sub(next.centre, ahead));
@@ -290,7 +312,7 @@ impl Roller<'_> {
                 return Ok(Path { balls, closed: false });
             }
             now = next;
-            h = (1.5 * h).min(0.8 * r);
+            h = (1.5 * h).min(0.8 * r * self.pace);
         }
         Err(Error::new("G_LIMIT", "A rounded joint is too long for its radius.").hint(Some("Use a larger fillet radius.")))
     }
@@ -351,7 +373,7 @@ impl Roller<'_> {
             }
             reach *= 3.0;
             if reach > 1e7 {
-                return Err(stuck());
+                return Err(stuck().near(p));
             }
         }
     }
@@ -554,7 +576,8 @@ fn is_open(skins: &[Skin; 2], s: &Seam, r: f64, work: &mut Work) -> Result<bool>
 }
 
 /// One solid for every joint of two solids that a ball can roll along.
-pub fn fillers(a: &Body, b: &Body, seam: &[Seam], [r, steps]: [f64; 2], [deep, further]: [f64; 2], work: &mut Work) -> Result<Vec<Body>> {
+pub fn fillers(a: &Body, b: &Body, seam: &[Seam], [r, steps]: [f64; 2], [deep, further, pace, size]: [f64; 4], work: &mut Work) -> Result<Vec<Body>> {
+    let r = r * size;
     if seam.is_empty() {
         return Ok(vec![]);
     }
@@ -571,7 +594,7 @@ pub fn fillers(a: &Body, b: &Body, seam: &[Seam], [r, steps]: [f64; 2], [deep, f
         count.entry(p.map(|v| (v + 0.0).to_bits())).or_insert((p, 0)).1 += 1;
     }
     let ends = count.into_values().filter(|(_, n)| *n == 1).map(|(p, _)| p).collect();
-    let roller = Roller { skins, seam, lines, ends, r, steps: steps as usize, deep, further };
+    let roller = Roller { skins, seam, lines, ends, r, steps: steps as usize, deep, further, pace };
     let mut paths: Vec<Path> = Vec::new();
     for s in &open {
         let c = dot(s.normals[0], s.normals[1]);

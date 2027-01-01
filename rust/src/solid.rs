@@ -1,8 +1,8 @@
 //! Parts that are made from other solids: cut, union, intersect, and holes
 //! along X and Z. Solids are combined in the coordinates of the group they
 //! share, so that a turned group does not disturb faces that should lie in one plane.
-use crate::blend::{fillers, DEPTHS};
-use crate::boolean::{body, bounds, combine, combine_along, overlap, Body, Bounds, Op, Tree, Work};
+use crate::blend::{fillers, on_triangle, TRIES};
+use crate::boolean::{body, bounds, combine, combine_along, overlap, Body, Bounds, Op, Seam, Tree, Work};
 use crate::compiler::{Part, Transform};
 use crate::error::{Error, Result};
 use crate::faces::{beside_each_other, moved, tolerance, touching};
@@ -37,7 +37,7 @@ fn gap([a, b]: [V3; 2], [c, d]: [V3; 2]) -> f64 {
 
 /// A surface can be closed and still meet itself: two edges on one line, or a
 /// corner on a face. Parts of one flat face are checked when it is filled.
-fn touches_itself(body: &Body, work: &mut Work) -> Result<bool> {
+fn touches_itself(body: &Body, work: &mut Work) -> Result<Option<V3>> {
     let near = 0.5 * tolerance(&body.points);
     let wide = |[low, high]: Bounds| [low.map(|v| v - near), high.map(|v| v + near)];
     let at = |v: u32| body.points[v as usize];
@@ -60,7 +60,7 @@ fn touches_itself(body: &Body, work: &mut Work) -> Result<bool> {
         work.pay(found.len())?;
         for (f, others) in found.iter().filter(|j| **j > i).map(|j| &edges[*j]) {
             if !e.iter().any(|v| f.contains(v)) && apart(planes, others) && gap(e.map(at), f.map(at)) < near * near {
-                return Ok(true);
+                return Ok(Some(at(e[0])));
             }
         }
     }
@@ -80,11 +80,11 @@ fn touches_itself(body: &Body, work: &mut Work) -> Result<bool> {
                 && over(b, c)
                 && over(c, a)
             {
-                return Ok(true);
+                return Ok(Some(*p));
             }
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
 /// The closed surface is proven again after every step, and the amount of
@@ -94,8 +94,9 @@ fn prove(op: Op, result: Body, volumes: [f64; 2], work: &mut Work) -> Result<Bod
         if e.code == "G_LIMIT" {
             return e;
         }
-        Error::new("G_SOLID", "The result is not one clean solid: it touches itself, or has a detail too thin to keep.")
-            .hint(Some("Let the solids overlap a little more, or leave a gap between them."))
+        let unclean = Error::new("G_SOLID", "The result is not one clean solid: it touches itself, or has a detail too thin to keep.")
+            .hint(Some("Let the solids overlap a little more, or leave a gap between them."));
+        Error { place: e.place, ..unclean }
     })?;
     let ([a, b], v) = (volumes, volume.volume);
     let (low, high) = match op {
@@ -107,8 +108,8 @@ fn prove(op: Op, result: Body, volumes: [f64; 2], work: &mut Work) -> Result<Bod
     if v < low - slack || v > high + slack {
         return fail("G_SOLID", "These solids could not be combined.");
     }
-    if touches_itself(&result, work)? {
-        return Err(touching());
+    if let Some(place) = touches_itself(&result, work)? {
+        return Err(touching().near(place));
     }
     Ok(result)
 }
@@ -253,6 +254,37 @@ fn fill_hollows(mut body: Body, before: &Body) -> Body {
     body
 }
 
+/// Round every joint between two solids that are already joined. Tells whether there was any.
+fn round(pair: [&Body; 2], seam: &[Seam], mut joined: Body, edge: [f64; 2], tries: &[[f64; 4]], work: &mut Work) -> Result<(Body, bool)> {
+    let fill = |i: usize, work: &mut Work| fillers(pair[0], pair[1], seam, edge, tries[i], work);
+    let mut first = 0;
+    let fillers = loop {
+        match fill(first, work) {
+            Err(e) if e.code != "G_LIMIT" && first + 1 < tries.len() => first += 1,
+            other => break other?,
+        }
+    };
+    for (i, filler) in fillers.iter().enumerate() {
+        let mut result = step(Op::Union, &joined, filler, work).map(|all| fill_hollows(all, &joined));
+        for other in first + 1..tries.len() {
+            if result.as_ref().err().map_or(true, |e| e.code == "G_LIMIT") {
+                break;
+            }
+            match fill(other, work) {
+                Ok(list) => {
+                    if let Some(filler) = list.get(i) {
+                        result = step(Op::Union, &joined, filler, work).map(|all| fill_hollows(all, &joined));
+                    }
+                }
+                Err(e) if e.code == "G_LIMIT" => return Err(e),
+                Err(_) => {}
+            }
+        }
+        joined = result?;
+    }
+    Ok((joined, !fillers.is_empty()))
+}
+
 /// Join solids one after the other and round every joint between them.
 fn blend(bodies: Vec<Body>, [radius, steps]: [f64; 2], work: &mut Work) -> Result<Body> {
     if !(0.01..=10_000.0).contains(&radius) || !(1.0..=16.0).contains(&steps) || steps.fract() != 0.0 {
@@ -261,30 +293,29 @@ fn blend(bodies: Vec<Body>, [radius, steps]: [f64; 2], work: &mut Work) -> Resul
     let mut list = bodies.into_iter();
     let mut all = list.next().ok_or_else(missed)?;
     let mut rounded = false;
-    for next in list {
+    for (number, next) in list.enumerate() {
         let mut seam = Vec::new();
         let sharp = combine_along(Op::Union, &all, &next, &mut seam, work)?;
-        let mut joined = prove(Op::Union, sharp, [volume(&all), volume(&next)], work)?;
-        let edge = [radius, steps];
-        for (i, filler) in fillers(&all, &next, &seam, edge, DEPTHS[0], work)?.iter().enumerate() {
-            let mut result = step(Op::Union, &joined, filler, work).map(|all| fill_hollows(all, &joined));
-            for deep in &DEPTHS[1..] {
-                if result.as_ref().err().map_or(true, |e| e.code == "G_LIMIT") {
-                    break;
-                }
-                if let Some(other) = fillers(&all, &next, &seam, edge, *deep, work)?.get(i) {
-                    result = step(Op::Union, &joined, other, work).map(|all| fill_hollows(all, &joined));
-                }
+        let sharp = prove(Op::Union, sharp, [volume(&all), volume(&next)], work)?;
+        let mut with = |r: f64, tries: usize| round([&all, &next], &seam, sharp.clone(), [r, steps], &TRIES[..tries], work);
+        let (joined, any) = with(radius, TRIES.len()).map_err(|e| {
+            if e.code == "G_LIMIT" {
+                return e;
             }
-            joined = result.map_err(|e| {
-                if e.code == "G_LIMIT" {
-                    return e;
-                }
-                Error::new("G_SOLID", "This joint cannot be rounded with this radius.")
-                    .hint(Some("Use a smaller fillet radius, or round fewer solids in one block."))
-            })?;
-            rounded = true;
-        }
+            // Say what would work instead of guessing that smaller is better.
+            let smaller = [0.75, 0.5, 0.25, 0.1].map(|k| (k * radius * 100.0).round() / 100.0);
+            let works = smaller.into_iter().filter(|r| *r >= 0.01).find(|r| with(*r, 4).is_ok());
+            let hint = match works {
+                Some(r) => format!("fillet({r}mm, {steps}) works for this joint."),
+                None => "A smaller radius does not help here. Let the two solids overlap more or meet at a steeper angle, or move them apart.".into(),
+            };
+            let mut place = e.place;
+            if let Some(p) = &mut place {
+                p.added = Some(number + 1);
+            }
+            Error { place, ..Error::new("G_SOLID", NOT_ROUND).hint(Some(hint)) }
+        })?;
+        rounded |= any;
         all = joined;
     }
     if !rounded {
@@ -292,6 +323,51 @@ fn blend(bodies: Vec<Body>, [radius, steps]: [f64; 2], work: &mut Work) -> Resul
             .hint(Some("fillet after union rounds the inner corners where its statements meet.")));
     }
     Ok(all)
+}
+
+const NOT_ROUND: &str = "This joint cannot be rounded with this radius.";
+
+/// Name the statements that meet where a block fails. Their solids are in memory already.
+fn name_place(mut e: Error, part: &Part, groups: &[Vec<Part>], work: &mut Work) -> Error {
+    let Some(place) = e.place.as_mut().filter(|p| p.solids.is_empty()) else { return e };
+    let reach = part.edge.map_or(0.01, |[r, _]| 2.5 * r);
+    // The name of a statement in the block is the first step of the id behind that of the part.
+    let name = |g: &[Part]| g[0].id[part.id.len()..].trim_start_matches('/').split(['/', '[']).next().unwrap_or("").to_string();
+    let mut near: Vec<(f64, String)> = Vec::new();
+    for (number, group) in groups.iter().enumerate() {
+        // What comes later is not there yet.
+        if place.added.is_some_and(|last| number > last) {
+            break;
+        }
+        let Ok(bodies) = assemble(group, 0, work) else { continue };
+        let away = |b: &Body, t: &[u32; 3]| {
+            let d = sub(place.at, on_triangle(place.at, t.map(|v| b.points[v as usize])));
+            dot(d, d)
+        };
+        let least = bodies.iter().flat_map(|b| b.faces.iter().map(move |t| away(b, t))).fold(f64::INFINITY, f64::min);
+        if place.added == Some(number) {
+            near.push((-1.0, name(group)));
+        } else if least.sqrt() <= reach {
+            near.push((least, name(group)));
+        }
+    }
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // In the order of the program, which is how the reader knows them.
+    near.truncate(2);
+    place.solids = groups.iter().map(|g| name(g)).filter(|n| near.iter().any(|(_, m)| m == n)).collect();
+    place.solids.dedup();
+    if place.solids.is_empty() {
+        e.place = None;
+        return e;
+    }
+    let [x, y, z] = place.at.map(|v| (v * 100.0).round() / 100.0 + 0.0);
+    let names = place.solids.join(" and ");
+    e.message = if e.message == NOT_ROUND && place.solids.len() == 2 {
+        format!("The joint between {names} cannot be rounded with this radius, near x = {x}mm, y = {y}mm, z = {z}mm inside the block.")
+    } else {
+        format!("{} See {names}, near x = {x}mm, y = {y}mm, z = {z}mm inside the block.", e.message)
+    };
+    e
 }
 
 /// Remove many solids from one.
@@ -439,7 +515,10 @@ fn solid(part: &Part, work: &mut Work) -> Result<Body> {
         return Ok(body);
     }
     let before = work.left;
-    let made = build(part, work)?;
+    let made = build(part, work).map_err(|e| match &part.solids {
+        Some(groups) => name_place(e, part, groups, work),
+        None => Error { place: None, ..e },
+    })?;
     work.memory.keep(key, &made, before - work.left);
     Ok(made)
 }

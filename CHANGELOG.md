@@ -3,6 +3,8 @@
 ## Not released yet
 
 - Dialect 0.8: `fillet(radius, steps)` after a `union` block rounds the joints between its solids, also where pipes cross at any angle, in corners of three walls, and where a joint ends at a face.
+- Errors in `cut`, `union`, `intersect` and rounded joints name the two solids and the place where they fail. For a joint the hint gives a smaller radius that was tried and works, or says that a smaller one does not help. `check --json` has the same in `solids` and `near`.
+- Rounded joints rarely fail now at a single radius while slightly smaller and larger ones work: 5 of 1098 in our test, 61 before.
 - Dialect 0.7: `cut`, `union` and `intersect` for any shapes, also inside each other, in groups and in repeats. The result is one closed solid, proven like every other shape. Faces in one plane join without a seam, and a tool that ends at a face leaves no skin.
 - Dialect 0.7: holes along X and Z on every shape, with `holeX`, `holeZ`, `holesX` and `holesZ`.
 - Dialect 0.7: `revolve` for hollow turned parts and slices, `thread` with the ISO metric profile, `spring` and `knurl`. Corners of `extrude` and `revolve` profiles can be rounded or cut with `fillet` and `chamfer`.

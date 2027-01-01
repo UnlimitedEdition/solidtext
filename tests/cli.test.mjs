@@ -192,7 +192,7 @@ test('package contains only the intended files', () => {
   const r = spawnSync('npm', ['pack', '--dry-run', '--json', '--offline'], { cwd: root, encoding: 'utf8', shell: process.platform === 'win32', env: { ...process.env, npm_config_cache: out('npm') } });
   assert.equal(r.status, 0, r.stderr);
   const files = JSON.parse(r.stdout)[0].files.map(f => f.path);
-  const allowed = /^(package\.json|README\.md|LICENSE|AGENTS\.md|llms\.txt|(bin|lib|compiler|geometry|runtime|standard-library)\/[\w-]+\.mjs|interchange\/(glb|parameter-editor)\.mjs|docs\/(language|guide|uputstvo|cli|api|errors|examples)\.md|docs\/images\/[\w-]+\.png|(docs\/)?examples\/[\w-]+\.solid)$/;
+  const allowed = /^(package\.json|README\.md|LICENSE|AGENTS\.md|llms\.txt|(bin|lib|compiler|geometry|runtime|standard-library)\/[\w-]+\.mjs|interchange\/(glb|parameter-editor)\.mjs|docs\/(language|guide|uputstvo|cli|api|errors|examples)\.md|docs\/learn\/[\w-]+\.md|docs\/images\/[\w-]+\.png|(docs\/)?examples\/[\w-]+\.solid)$/;
   assert.deepEqual(files.filter(f => !allowed.test(f)), []);
   for (const needed of ['bin/solidtext.mjs', 'lib/index.mjs', 'lib/render-png.mjs', 'lib/stl.mjs', 'compiler/compiler.mjs', 'standard-library/math.mjs', 'interchange/glb.mjs', 'docs/language.md']) {
     assert.ok(files.includes(needed), needed);

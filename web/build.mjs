@@ -1,7 +1,8 @@
 // Builds the editor into web/dist. Run: npm install, then
 //   node build.mjs                          one offline file, not indexed
-//   node build.mjs https://your.address     also robots.txt, sitemap.xml, llms.txt and the guide
+//   node build.mjs https://your.address [out]   the same file with its address, open to search engines
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 const here = name => new URL(name, import.meta.url), text = name => readFileSync(here(name), 'utf8').replace(/\r\n?/g, '\n');
@@ -19,18 +20,9 @@ const { outputFiles } = await build({
   } }]
 });
 const head = site ? `<link rel="canonical" href="${site}/">
-<meta property="og:type" content="website"><meta property="og:url" content="${site}/"><meta property="og:title" content="Solidtext editor"><meta property="og:description" content="3D models from a few lines of code, in your browser.">
-<link rel="alternate" type="text/markdown" href="${site}/language.md"><link rel="describedby" href="${site}/llms.txt">` : '<meta name="robots" content="noindex">';
+<meta property="og:type" content="website"><meta property="og:url" content="${site}/"><meta property="og:title" content="Solidtext editor"><meta property="og:description" content="3D models from a few lines of code, in your browser.">` : '<meta name="robots" content="noindex">';
 const html = text('index.src.html').replace('<!--HEAD-->', () => head).replace('/*CSS*/', () => text('editor.css')).replace('/*JS*/', () => outputFiles[0].text.replaceAll('</script', '<\\/script'));
-mkdirSync(here('dist/'), { recursive: true });
-const put = (name, data) => { writeFileSync(here('dist/' + name), data); console.log(name, data.length); };
-put('index.html', html);
-if (site) {
-  put('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`);
-  put('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${site}/</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod></url></urlset>\n`);
-  const pages = [['language', 'every shape, rule and limit, with ten common mistakes'], ['errors', 'error codes and the usual repair'], ['cli', 'check, build, render and parts from the command line'],
-    ['api', 'the same from JavaScript'], ['guide', 'six steps from a board to a pipe run']];
-  for (const [name] of pages) put(name + '.md', text(`../docs/${name}.md`));
-  put('llms.txt', `# Solidtext\n\n> A small text language for parametric 3D models. Text in, closed solids out, as GLB or STL.\n\n## Docs\n\n` +
-    pages.map(([name, about]) => `- [${name[0].toUpperCase() + name.slice(1)}](${site}/${name}.md): ${about}\n`).join('') + `\n## Tools\n\n- [Editor](${site}/): try code, change parameters and download the model\n- [Source](https://github.com/UnlimitedEdition/solidtext): MIT license\n`);
-}
+const out = process.argv[3] ?? fileURLToPath(here('dist/index.html'));
+mkdirSync(dirname(out), { recursive: true });
+writeFileSync(out, html);
+console.log(out, html.length);

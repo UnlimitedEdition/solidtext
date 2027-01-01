@@ -20,9 +20,11 @@ scene Table {
 - **Parameters are part of the language**, so sliders and product configurators come for free.
 - **Safe to run code from others.** A program can only describe shapes. It cannot run scripts or reach files or the network, and its work is limited.
 
+**[Learn it in ten lessons](https://unlimitededition.github.io/solidtext/learn/)** · **[Open the editor](https://unlimitededition.github.io/solidtext/editor/)** · [Examples with pictures](https://unlimitededition.github.io/solidtext/examples/)
+
 ## Use
 
-Download this repository. Open `web/dist/index.html` in a browser for the editor: it is one offline file and sends nothing. Or use the command line (Node 22 or newer, no dependencies):
+The editor runs in the browser at the link above. To work offline, download this repository and open `web/dist/index.html`: it is one file and sends nothing. Or use the command line (Node 22 or newer, no dependencies):
 
 ```
 node bin/solidtext.mjs check  model.solid
@@ -43,7 +45,8 @@ const glb = toGLB(source, { params: { width: '1600mm' } });
 
 | Page | Content |
 |---|---|
-| [Guide](docs/guide.md) ([Serbian](docs/uputstvo.md)) | Six steps from a board to a pipe run |
+| [Ten lessons](docs/learn/01-first-part.md), also [as pages](https://unlimitededition.github.io/solidtext/learn/) | Learn the syntax from nothing, with a picture of every program |
+| [Quick guide](docs/guide.md) ([Serbian](docs/uputstvo.md)) | Six steps from a board to a pipe run |
 | [Language](docs/language.md) | Every shape, rule and limit on one page |
 | [Examples](docs/examples.md) | Complete programs to start from |
 | [Command line](docs/cli.md), [JavaScript API](docs/api.md) | Check, build, render, parts list |

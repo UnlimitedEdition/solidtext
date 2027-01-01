@@ -12,6 +12,19 @@ To write a model, read the language page; it is complete on its own. Then run `n
 - [JavaScript API](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/api.md): the same from code
 - [Guide](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/guide.md): six steps from a board to a pipe run
 
+## Lessons
+
+- [First part](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/learn/01-first-part.md): scene, part, shape, color, units
+- [Position and parameters](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/learn/02-position-and-parameters.md): axes, at, param, let
+- [Shapes](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/learn/03-shapes.md): a program for every shape
+- [Turning and groups](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/learn/04-turning-and-groups.md): rotate, group, spin
+- [Repeat](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/learn/05-repeat.md): rows, circles, grids
+- [Holes and edges](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/learn/06-holes-and-edges.md): hole, holes, chamfer, fillet
+- [Components](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/learn/07-components.md): component, instance, fn
+- [Conditions](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/learn/08-conditions.md): if, comparisons, math
+- [Pipes](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/learn/09-pipes.md): bends, bars, weight
+- [Finish and export](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/learn/10-finish-and-export.md): material, glass, glow, density, files
+
 ## Examples
 
 - [Table](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/examples/table.solid): parameters and repeat

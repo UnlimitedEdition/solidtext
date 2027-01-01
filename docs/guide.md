@@ -1,6 +1,6 @@
 # Solidtext guide
 
-Six short steps from one board to a pipe run. Paste each program into the editor, or run `node bin/solidtext.mjs check file.solid`.
+Six short steps from one board to a pipe run. For a slower start with more examples, take the [ten lessons](learn/01-first-part.md). Paste each program into the editor, or run `node bin/solidtext.mjs check file.solid`.
 
 ## 1. A first part
 

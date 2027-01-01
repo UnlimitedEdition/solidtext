@@ -7,6 +7,7 @@ header{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-cont
 h1{font:700 26px/1 var(--head);margin:0}h1 span{font-size:16px;font-weight:600;color:var(--ok)}
 h2{font:600 20px/1.2 var(--head);margin:0}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.learn{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;color:var(--ok);font-weight:600;text-underline-offset:3px}
 .pick{display:flex;gap:8px;align-items:center}
 button,select,input{font:600 16px/1.2 var(--body);color:var(--ink)}
 button,select{min-height:44px;padding:8px 14px;border:1px solid var(--ink);background:var(--sheet);border-radius:3px;cursor:pointer;max-width:100%}

@@ -29,13 +29,13 @@ test('language page: every Wrong line fails, every Fix and sample works, every c
 });
 
 test('documentation links point to existing files and llms.txt stays short', () => {
-  const pages = ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/guide.md', 'docs/uputstvo.md', 'docs/language.md', 'docs/cli.md', 'docs/api.md', 'docs/errors.md', 'docs/examples.md', 'bench/README.md'];
+  const pages = ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/guide.md', 'docs/uputstvo.md', 'docs/language.md', 'docs/cli.md', 'docs/api.md', 'docs/errors.md', 'docs/examples.md', 'bench/README.md', ...readdirSync(new URL('../docs/learn/', import.meta.url)).map(f => 'docs/learn/' + f)];
   for (const page of pages) for (const [, link] of read(page).matchAll(/\]\(([^)#]+)[^)]*\)/g)) {
     if (!/^https?:/.test(link)) assert.ok(existsSync(new URL(link, new URL('../' + page, import.meta.url))), page + ': ' + link);
   }
   const index = read('llms.txt'), raw = 'https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/';
   const links = [...index.matchAll(/\]\(([^)]+)\)/g)].map(m => m[1]);
-  assert.ok(links.length > 8 && index.split('\n').length < 60);
+  assert.ok(links.length > 8 && index.split('\n').length < 80);
   for (const link of links) { assert.ok(link.startsWith(raw), link); assert.ok(read(link.slice(raw.length)).length > 0); }
 });
 
@@ -52,4 +52,13 @@ test('programs with the former name of the language still work', () => {
   const body = ' 0.6; scene S { part p = box(1mm,1mm,1mm) color #ffffff; }';
   assert.deepEqual(check('geo64' + body), check('solidtext' + body));
   assert.equal(check('Solidtext' + body).ok, false);
+});
+
+test('every program in the lessons works', () => {
+  const files = readdirSync(new URL('../docs/learn/', import.meta.url));
+  assert.equal(files.length, 10);
+  for (const file of files) {
+    const list = programs(read('docs/learn/' + file)); assert.ok(list.length > 0, file);
+    for (const source of list) { const r = check(source); assert.ok(r.ok, file + ': ' + JSON.stringify(r.errors)); }
+  }
 });

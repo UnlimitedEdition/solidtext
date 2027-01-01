@@ -17,6 +17,7 @@ Bug reports are the most useful contribution. Open an issue with the smallest `.
 | `interchange/` | GLB export and parameter editing |
 | `lib/`, `bin/` | library and command line |
 | `renderer/`, `web/` | WebGL view and the editor; build with `npm install && npm run build` in `web/` |
+| `site/` | the public site, made from `docs/`; build with `npm install && npm run build` in `web/` and then here |
 | `demo/` | side-by-side demo with Three.js |
 | `bench/` | tasks and grader for models written by language models |
 

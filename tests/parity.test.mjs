@@ -13,9 +13,9 @@ const programs = [
   ...['examples/', 'docs/examples/', 'bench/reference/', 'bench/wrong/', 'bench/hard/reference/', 'bench/hard/answers/'].flatMap(f => list(f, '.solid')).map(read),
   ...['docs/learn/', 'docs/'].flatMap(f => list(f, '.md')).flatMap(f => [...read(f).matchAll(/```solidtext\n([\s\S]*?)```/g)].map(m => m[1])),
   ...list('tests/', '.mjs').flatMap(f => [...read(f).matchAll(/['"`]((?:solidtext|geo64) 0\.\d;[^'`"]*)['"`]/g)].map(m => m[1]))
-].filter(source => !/^\s*(?:\/\/.*\s*)*(?:solidtext|geo64) 0\.7;/.test(source)); // 0.7 exists only in the Rust core
+].filter(source => !/^\s*(?:\/\/.*\s*)*(?:solidtext|geo64) 0\.[78];/.test(source)); // 0.7 and later exist only in the Rust core
 // The list of dialects grew, and with 0.7 there is a better answer to "union".
-const today = answer => JSON.parse(JSON.stringify(answer).replaceAll('0.4, 0.5 or 0.6.', '0.4, 0.5, 0.6 or 0.7.'));
+const today = answer => JSON.parse(JSON.stringify(answer).replaceAll('0.4, 0.5 or 0.6.', '0.4, 0.5, 0.6, 0.7 or 0.8.'));
 const attempt = f => { try { return { value: f() }; } catch ({ code, line, column, message, hint, fit }) { return { error: JSON.stringify([code, line, column, message, hint, fit]) }; } };
 
 // Equal structure and text; numbers may differ in the last digits, where two

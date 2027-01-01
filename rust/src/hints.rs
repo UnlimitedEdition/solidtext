@@ -23,7 +23,7 @@ pub fn usage(name: &str) -> Option<String> {
         "holesX" => "holesX(i, count)(radius, y, z, segments)",
         "holesZ" => "holesZ(i, count)(radius, x, y, segments)",
         "cut" => "part NAME = cut { part body = ...; part tool = ...; } color #rrggbb; The first solid stays and the others are removed from it",
-        "union" => "part NAME = union { part a = ...; part b = ...; } color #rrggbb;",
+        "union" => "part NAME = union { part a = ...; part b = ...; } color #rrggbb; In 0.8 fillet(radius, steps) before color rounds the joints",
         "intersect" => "part NAME = intersect { part a = ...; part b = ...; } color #rrggbb;",
         "chamfer" => "chamfer(size)",
         "fillet" => "fillet(size, steps)",

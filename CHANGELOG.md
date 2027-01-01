@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- Dialect 0.8: `fillet(radius, steps)` after a `union` block rounds the joints between its solids, also where pipes cross at any angle, in corners of three walls, and where a joint ends at a face.
 - Dialect 0.7: `cut`, `union` and `intersect` for any shapes, also inside each other, in groups and in repeats. The result is one closed solid, proven like every other shape. Faces in one plane join without a seam, and a tool that ends at a face leaves no skin.
 - Dialect 0.7: holes along X and Z on every shape, with `holeX`, `holeZ`, `holesX` and `holesZ`.
 - Dialect 0.7: `revolve` for hollow turned parts and slices, `thread` with the ISO metric profile, `spring` and `knurl`. Corners of `extrude` and `revolve` profiles can be rounded or cut with `fillet` and `chamfer`.

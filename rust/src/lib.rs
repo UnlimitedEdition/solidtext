@@ -11,6 +11,7 @@
 //!
 //! Lengths are millimetres, angles are degrees and Y is up. A program can only
 //! describe shapes: it cannot reach files or the network, and its work is limited.
+mod blend;
 pub mod bom;
 mod boolean;
 pub mod compiler;

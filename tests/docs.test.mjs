@@ -18,7 +18,7 @@ test('every complete program in the documentation compiles', () => {
 
 test('language page: every Wrong line fails, every Fix and sample works, every clause is covered', () => {
   const text = read('docs/language.md');
-  const wrap = s => `solidtext 0.7; scene Z { ${s} ${/part|instance/.test(s) ? '' : 'part zz = box(1mm,1mm,1mm) color #ffffff;'} }`;
+  const wrap = s => `solidtext 0.8; scene Z { ${s} ${/part|instance/.test(s) ? '' : 'part zz = box(1mm,1mm,1mm) color #ffffff;'} }`;
   const pairs = [...text.matchAll(/Wrong: `([^`]+)`.*?Fix: `([^`]+)`/g)];
   assert.equal(pairs.length, 10);
   for (const [, wrong, fix] of pairs) { assert.equal(check(wrap(wrong)).ok, false, wrong); assert.ok(check(wrap(fix)).ok, fix); }
@@ -29,7 +29,7 @@ test('language page: every Wrong line fails, every Fix and sample works, every c
 });
 
 test('documentation links point to existing files and llms.txt stays short', () => {
-  const pages = ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/guide.md', 'docs/uputstvo.md', 'docs/language.md', 'docs/cli.md', 'docs/api.md', 'docs/errors.md', 'docs/examples.md', 'docs/architecture.md', 'bench/README.md', ...readdirSync(new URL('../docs/learn/', import.meta.url)).map(f => 'docs/learn/' + f)];
+  const pages = ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/guide.md', 'docs/uputstvo.md', 'docs/language.md', 'docs/cli.md', 'docs/api.md', 'docs/errors.md', 'docs/examples.md', 'docs/architecture.md', 'docs/agent-review.md', 'bench/README.md', ...readdirSync(new URL('../docs/learn/', import.meta.url)).map(f => 'docs/learn/' + f)];
   for (const page of pages) for (const [, link] of read(page).matchAll(/\]\(([^)#]+)[^)]*\)/g)) {
     if (!/^https?:/.test(link)) assert.ok(existsSync(new URL(link, new URL('../' + page, import.meta.url))), page + ': ' + link);
   }

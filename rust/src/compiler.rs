@@ -152,7 +152,7 @@ fn precedence(op: &str, extended: bool) -> i32 {
     }
 }
 
-/// Dialects 0.2 to 0.7. Each keeps every earlier source valid and only adds its own words.
+/// Dialects 0.2 to 0.8. Each keeps every earlier source valid and only adds its own words.
 type Dialect = u8;
 
 fn reserved(dialect: Dialect, name: &str) -> bool {
@@ -525,7 +525,8 @@ impl Parser {
             "0.5" => 5,
             "0.6" => 6,
             "0.7" => 7,
-            _ => return self.next().fail("SYNTAX", "Expected supported profile 0.2, 0.3, 0.4, 0.5, 0.6 or 0.7."),
+            "0.8" => 8,
+            _ => return self.next().fail("SYNTAX", "Expected supported profile 0.2, 0.3, 0.4, 0.5, 0.6, 0.7 or 0.8."),
         };
         if self.dialect >= 6 {
             self.caps = LARGE;
@@ -961,7 +962,12 @@ impl Parser {
     fn edge(&mut self, scope: usize, op: &Token, drilled: bool) -> Result<Option<(Vec<Expr>, &'static [Kind])>> {
         let Some(kinds) = (self.dialect >= 5).then(|| edge_kinds(&self.next().raw)).flatten() else { return Ok(None) };
         let token = self.take(TokenType::Word)?;
-        if !["box", "cylinder"].contains(&&*op.raw) {
+        let joint = &*op.raw == "union" && &*token.raw == "fillet";
+        if joint && self.dialect == 7 {
+            let hint = Some("Write solidtext 0.8; in the first line to round the joints of a union.");
+            return token.hinted("SHAPE", "fillet requires box or cylinder.", hint);
+        }
+        if !joint && !["box", "cylinder"].contains(&&*op.raw) {
             return token.fail("SHAPE", format!("{} requires box or cylinder.", token.raw));
         }
         if drilled {

@@ -444,8 +444,20 @@ fn join(mut stops: Vec<Stop>, mut piece: impl FnMut(u32, u32)) -> Result<()> {
     Ok(())
 }
 
+/// A piece of the line where the faces of two solids meet, with both outward normals.
+#[derive(Debug, Clone, Copy)]
+pub struct Seam {
+    pub ends: [V3; 2],
+    pub normals: [V3; 2],
+}
+
 /// Combine two solids. The result may be empty.
 pub fn combine(op: Op, p: &Body, q: &Body, work: &mut Work) -> Result<Body> {
+    combine_along(op, p, q, &mut Vec::new(), work)
+}
+
+/// The same, and tell where the two solids meet.
+pub fn combine_along(op: Op, p: &Body, q: &Body, seam: &mut Vec<Seam>, work: &mut Work) -> Result<Body> {
     work.pay(12 * (p.faces.len() + q.faces.len()))?;
     let (first, second) = (Net::new(p)?, Net::new(q)?);
     let pair = Pair { p: &first, q: &second, growth: growth(p, if op == Op::Union { 1.0 } else { -1.0 }) };
@@ -521,7 +533,11 @@ pub fn combine(op: Op, p: &Body, q: &Body, work: &mut Work) -> Result<Body> {
         let axis = (0..3).fold(0, |best, i| if high[i] - low[i] > high[best] - low[best] { i } else { best });
         let stops = ids.iter().map(|(i, start)| (points[*i as usize][axis], *i, *start)).collect();
         let (left, right) = (p.plane[f as usize], q.plane[g as usize] + p.planes.len() as u32);
-        join(stops, |a, b| edges.push(Edge { a, b, left, right }))?;
+        let normals = [p.planes[left as usize].n, q.planes[q.plane[g as usize] as usize].n];
+        join(stops, |a, b| {
+            edges.push(Edge { a, b, left, right });
+            seam.push(Seam { ends: [points[a as usize], points[b as usize]], normals });
+        })?;
     }
     let back = |plane: &Plane| if op == Op::Cut { Plane { n: plane.n.map(|v| -v), d: -plane.d } } else { *plane };
     let planes = p.planes.iter().copied().chain(q.planes.iter().map(back)).collect();

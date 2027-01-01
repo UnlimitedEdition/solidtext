@@ -1,7 +1,8 @@
 //! Parts that are made from other solids: cut, union, intersect, and holes
 //! along X and Z. Solids are combined in the coordinates of the group they
 //! share, so that a turned group does not disturb faces that should lie in one plane.
-use crate::boolean::{body, bounds, combine, overlap, Body, Bounds, Op, Tree, Work};
+use crate::blend::{fillers, DEPTHS};
+use crate::boolean::{body, bounds, combine, combine_along, overlap, Body, Bounds, Op, Tree, Work};
 use crate::compiler::{Part, Transform};
 use crate::error::{Error, Result};
 use crate::faces::{beside_each_other, moved, tolerance, touching};
@@ -10,6 +11,7 @@ use crate::mesh::{fail, inspect_solid, Mesh, Stats};
 use crate::num::{add, cross, dot, sub, V3};
 use crate::predicates::{orient, P2};
 use crate::scene::{apply, rigid, signature};
+use std::collections::HashSet;
 
 /// A hole along X (axis 0) or Z (axis 2): radius, two centre coordinates, segments.
 pub type CrossHole = (usize, [f64; 4]);
@@ -200,6 +202,98 @@ fn unite(bodies: Vec<Body>, work: &mut Work) -> Result<Body> {
     result.ok_or_else(|| Error::new("G_SOLID", "Nothing is left of this part."))
 }
 
+/// Close what a filler left open below itself. It covers the joint from the ball
+/// down, so a closed hollow that was not there before can only be such a place.
+fn fill_hollows(mut body: Body, before: &Body) -> Body {
+    let mut above: Vec<u32> = (0..body.points.len() as u32).collect();
+    fn top(above: &mut [u32], mut v: u32) -> u32 {
+        while above[v as usize] != v {
+            above[v as usize] = above[above[v as usize] as usize];
+            v = above[v as usize];
+        }
+        v
+    }
+    for t in &body.faces {
+        let a = top(&mut above, t[0]);
+        for v in [t[1], t[2]] {
+            let b = top(&mut above, v);
+            above[b as usize] = a;
+        }
+    }
+    let bits = |p: &V3| p.map(|v| (v + 0.0).to_bits());
+    let old: HashSet<[u64; 3]> = before.points.iter().map(bits).collect();
+    // Volume of each surface, and whether all its points were there before.
+    let mut surfaces = vec![(0.0, true); body.points.len()];
+    for t in &body.faces {
+        let s = &mut surfaces[top(&mut above, t[0]) as usize];
+        let [b, c] = [t[1], t[2]].map(|v| sub(body.points[v as usize], body.points[t[0] as usize]));
+        let from = sub(body.points[t[0] as usize], body.points[0]);
+        s.0 += dot(from, cross(b, c));
+        s.1 &= t.iter().all(|v| old.contains(&bits(&body.points[*v as usize])));
+    }
+    let gone: Vec<bool> = body.faces.iter().map(|t| surfaces[top(&mut above, t[0]) as usize]).map(|(v, known)| v < 0.0 && !known).collect();
+    if !gone.contains(&true) {
+        return body;
+    }
+    let mut keep = gone.iter();
+    body.faces.retain(|_| !keep.next().expect("one each"));
+    let mut keep = gone.iter();
+    body.plane.retain(|_| !keep.next().expect("one each"));
+    let mut place = vec![u32::MAX; body.points.len()];
+    let mut points = Vec::new();
+    for v in body.faces.iter_mut().flatten() {
+        let slot = &mut place[*v as usize];
+        if *slot == u32::MAX {
+            *slot = points.len() as u32;
+            points.push(body.points[*v as usize]);
+        }
+        *v = *slot;
+    }
+    body.points = points;
+    body
+}
+
+/// Join solids one after the other and round every joint between them.
+fn blend(bodies: Vec<Body>, [radius, steps]: [f64; 2], work: &mut Work) -> Result<Body> {
+    if !(0.01..=10_000.0).contains(&radius) || !(1.0..=16.0).contains(&steps) || steps.fract() != 0.0 {
+        return fail("G_RANGE", "A joint fillet needs a radius of at least 0.01mm and 1 to 16 steps.");
+    }
+    let mut list = bodies.into_iter();
+    let mut all = list.next().ok_or_else(missed)?;
+    let mut rounded = false;
+    for next in list {
+        let mut seam = Vec::new();
+        let sharp = combine_along(Op::Union, &all, &next, &mut seam, work)?;
+        let mut joined = prove(Op::Union, sharp, [volume(&all), volume(&next)], work)?;
+        let edge = [radius, steps];
+        for (i, filler) in fillers(&all, &next, &seam, edge, DEPTHS[0], work)?.iter().enumerate() {
+            let mut result = step(Op::Union, &joined, filler, work).map(|all| fill_hollows(all, &joined));
+            for deep in &DEPTHS[1..] {
+                if result.as_ref().err().map_or(true, |e| e.code == "G_LIMIT") {
+                    break;
+                }
+                if let Some(other) = fillers(&all, &next, &seam, edge, *deep, work)?.get(i) {
+                    result = step(Op::Union, &joined, other, work).map(|all| fill_hollows(all, &joined));
+                }
+            }
+            joined = result.map_err(|e| {
+                if e.code == "G_LIMIT" {
+                    return e;
+                }
+                Error::new("G_SOLID", "This joint cannot be rounded with this radius.")
+                    .hint(Some("Use a smaller fillet radius, or round fewer solids in one block."))
+            })?;
+            rounded = true;
+        }
+        all = joined;
+    }
+    if !rounded {
+        return Err(Error::new("G_SOLID", "There is no joint to round between these solids.")
+            .hint(Some("fillet after union rounds the inner corners where its statements meet.")));
+    }
+    Ok(all)
+}
+
 /// Remove many solids from one.
 fn remove(base: Body, tools: Vec<Body>, work: &mut Work) -> Result<Body> {
     let near = around(&base);
@@ -361,7 +455,13 @@ fn build(part: &Part, work: &mut Work) -> Result<Body> {
         Some(groups) => {
             let mut bodies = groups.iter().map(|g| assemble(g, 0, work)).collect::<Result<Vec<_>>>()?;
             match &*part.op {
-                "union" => unite(bodies.concat(), work)?,
+                "union" => match part.edge {
+                    None => unite(bodies.concat(), work)?,
+                    Some(edge) => {
+                        let bodies = bodies.into_iter().map(|b| unite(b, work)).collect::<Result<Vec<_>>>()?;
+                        blend(bodies, edge, work)?
+                    }
+                },
                 "cut" => {
                     let base = unite(bodies.remove(0), work)?;
                     remove(base, bodies.concat(), work)?

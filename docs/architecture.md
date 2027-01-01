@@ -25,6 +25,7 @@ source text
 | `rounded.rs` | chamfers and fillets |
 | `solid.rs` | cut, union, intersect and holes along X and Z: the order of the steps, and the checks after each one |
 | `boolean.rs` | where two solids pass through each other, and what stays |
+| `blend.rs` | the path of a ball along the joint of two solids, and the solid that rounds it |
 | `faces.rs` | clean flat faces from the result |
 | `turned.rs` | `revolve`, `thread`, `spring`, `knurl` |
 | `pipe.rs` | a round section along a path, with bends |

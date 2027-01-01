@@ -1,4 +1,4 @@
-# Solidtext guide for writing programs (dialect 0.7)
+# Solidtext guide for writing programs (dialect 0.8)
 
 Solidtext is declarative: one `scene` produces parts. Use the header `solidtext 0.7;`. Items marked 0.5, 0.6 or 0.7 need at least that header; older programs stay valid. Comments `//`. Case-sensitive. Y is up; floor is y = 0.
 
@@ -62,6 +62,7 @@ A block takes the place of the shape; everything after it stays the same: `part 
 - `part bracket = cut { part body = box(80mm, 40mm, 60mm); part pocket = box(60mm, 40mm, 50mm) at(0mm, 8mm, 10mm); repeat bolt(i, 2) { part bore = cylinder(4mm, 60mm, 32) at(50mm * (i - 0.5), 0mm, 10mm); } } color #9aa4a9;`
 - A tool may end exactly at a face or stick out of it; both cut cleanly. Solids that should join must share a face or overlap. A result that only touches itself along a line or at a point is an error.
 - Screw and nut: `part nut = cut { part body = cylinder(14mm, 12mm, 6); part inside = thread(8.1mm, 1.5mm, 14mm, 32); } color #9aa4a9;` Make an inner thread 0.1mm larger. A thread starts at its lower end with the crest at +X. Two threads fit when their lower ends are a whole number of pitches apart; otherwise turn one by `rotate(0deg, -360deg * (lower end of nut - lower end of screw) / pitch, 0deg)`.
+- 0.8 `fillet(radius, steps)` after a `union` block rounds every inner corner where its statements meet, as if a ball rolled along the joint: `part tee = union { part run = cylinder(20mm, 90mm, 64) rotate(0deg, 0deg, 90deg); part branch = cylinder(14mm, 50mm, 64) at(0mm, 25mm, 0mm); } fillet(4mm, 8) color #9aa4a9;` Steps 1-16 divide the arc. Joints inside one statement stay sharp, so nest blocks for different radii: `union { part base = union { ... } fillet(1mm, 6); part rib = ...; } fillet(2mm, 6)`. Order matters: a solid is rounded against all before it. The ball must fit everywhere along the joint; otherwise the error asks for a smaller radius. For holes, put the union in a `cut`.
 - At least two solids. It is an error when nothing is cut or nothing is left. `check` gives `pieces`: more than expected means that something is loose.
 
 ## Statements

@@ -1,5 +1,5 @@
 //! A plan with its meshes: equal shapes are built once, and every part has a pose.
-use crate::boolean::Work;
+use crate::boolean::{Key, Memory, Work};
 use crate::compiler::{Part, Plan, Transform};
 use crate::error::{Error, Result};
 use crate::kernel;
@@ -72,7 +72,7 @@ fn extents([low, high]: &[V3; 2], m: &Matrix) -> [V3; 2] {
     [std::array::from_fn(|i| c[i] - r[i]), std::array::from_fn(|i| c[i] + r[i])]
 }
 
-fn signature(part: &Part) -> (String, Vec<u64>) {
+pub fn signature(part: &Part) -> Key {
     let mut name = part.op.to_string();
     let mut bits: Vec<u64> = part.args.iter().map(|v| (v + 0.0).to_bits()).collect();
     if let Some(edge) = part.edge {
@@ -106,11 +106,23 @@ fn signature(part: &Part) -> (String, Vec<u64>) {
 }
 
 pub fn build(plan: Plan) -> Result<Scene> {
+    build_again(plan, &mut Memory::default())
+}
+
+/// The same, faster when much of the scene was in the memory from the last time.
+pub(crate) fn build_again(plan: Plan, memory: &mut Memory) -> Result<Scene> {
+    let mut work = Work { left: WORK, memory: std::mem::take(memory) };
+    let scene = assemble(plan, &mut work);
+    *memory = work.memory;
+    memory.end_round(scene.is_ok());
+    scene
+}
+
+fn assemble(plan: Plan, work: &mut Work) -> Result<Scene> {
     let limit = if plan.large { 4_000_000 } else { TRIANGLES };
-    let mut known: HashMap<(String, Vec<u64>), usize> = HashMap::new();
+    let mut known: HashMap<Key, usize> = HashMap::new();
     let (mut shapes, mut shape_of): (Vec<Shape>, _) = (Vec::new(), Vec::with_capacity(plan.parts.len()));
     let (mut vertices, mut triangles, mut distinct) = (0, 0, 0);
-    let mut work = Work(WORK);
     let (mut min, mut max) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
     for part in &plan.parts {
         let problem = |code, message: &str| Err(Error::new(code, message).at(part.line, part.column));
@@ -125,7 +137,7 @@ pub fn build(plan: Plan) -> Result<Scene> {
                     return problem("K3_ASSET", "Imported meshes are not available here.");
                 }
                 let made = if part.solids.is_some() || part.cross_holes.is_some() {
-                    solid::make(part, &mut work)
+                    solid::make(part, work)
                 } else {
                     kernel::make(&part.op, &part.args, part.holes.as_deref(), part.edge)
                 };
@@ -162,5 +174,51 @@ impl Scene {
     /// Sum over the parts, so overlapping material is counted more than once.
     pub fn volume(&self) -> f64 {
         self.parts().map(|(_, s)| s.stats.volume).fold(0.0, |a, b| a + b)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::params;
+
+    const MODEL: &str = "solidtext 0.7; scene A { param bore = 6mm; param tooth = 3mm;
+        part plate = cut { part body = union { part disc = cylinder(40mm, 12mm, 48); part hub = box(30mm, 30mm, 30mm); };
+            repeat row(i, 6) { part b = cylinder(bore, 60mm, 24) at(28mm * cos(60deg * i), 0mm, 28mm * sin(60deg * i)); } } color #ffffff;
+        part jaw = cut { part body = box(40mm, 20mm, 20mm);
+            repeat t(i, 5) { part v = box(tooth, tooth, 30mm) at(7mm * (i - 2), 10mm, 0mm) rotate(0deg, 0deg, 45deg); } } color #ffffff; }";
+
+    fn run(bore: &str, tooth: &str, memory: Memory) -> (Result<Scene>, Work) {
+        let changes = [("bore".to_string(), bore.to_string()), ("tooth".to_string(), tooth.to_string())];
+        let mut work = Work { left: WORK, memory };
+        let scene = assemble(params::patch(MODEL, &changes).expect("valid").1, &mut work);
+        work.memory.end_round(scene.is_ok());
+        (scene, work)
+    }
+
+    /// What was built before changes neither the result nor the work that is charged.
+    #[test]
+    fn memory_changes_nothing_but_time() {
+        let mut memory = Memory::default();
+        let (mut good, mut bad) = (0, 0);
+        for (bore, tooth) in [("6mm", "3mm"), ("6mm", "4mm"), ("6mm", "4mm"), ("80mm", "4mm"), ("7mm", "4mm"), ("80mm", "3mm"), ("6mm", "3mm")] {
+            let (fresh, first) = run(bore, tooth, Memory::default());
+            let (again, second) = run(bore, tooth, memory);
+            memory = second.memory;
+            assert_eq!(first.left, second.left, "{bore} {tooth}");
+            match (fresh, again) {
+                (Ok(a), Ok(b)) => {
+                    good += 1;
+                    assert_eq!(a.shapes.len(), 2);
+                    assert!(a.shapes.iter().zip(&b.shapes).all(|(a, b)| a.mesh == b.mesh && a.stats == b.stats));
+                }
+                (Err(a), Err(b)) => {
+                    bad += 1;
+                    assert_eq!((a.code, a.line, a.column), (b.code, b.line, b.column));
+                }
+                _ => panic!("{bore} {tooth}: one way works and the other does not"),
+            }
+        }
+        assert_eq!((good, bad), (5, 2));
     }
 }

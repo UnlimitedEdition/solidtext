@@ -3,11 +3,12 @@
 //! no longer needed disappear, and the polygon is filled again.
 use crate::boolean::{bounds, grid, overlap, Body, Plane};
 use crate::error::{Error, Result};
-use crate::mesh::{check_budget, fail};
+use crate::mesh::{check_budget, fail, Set};
 use crate::num::{add, dot, sub, V3};
 use crate::perforated::{contains, fill, winding};
 use crate::predicates::{orient, touches, P2};
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 /// An edge from a to b. Its left face runs a to b, its right face runs b to a.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -46,21 +47,69 @@ impl Sets {
     }
 }
 
-/// The points and the edge numbers of every flat face.
-fn by_plane(edges: &[Edge]) -> BTreeMap<u32, (Vec<u32>, Vec<usize>)> {
-    let mut map: BTreeMap<u32, (Vec<u32>, Vec<usize>)> = BTreeMap::new();
-    for (i, e) in edges.iter().enumerate() {
-        for side in [e.left, e.right] {
-            let (points, list) = map.entry(side).or_default();
-            points.extend([e.a, e.b]);
-            list.push(i);
+/// The points and the edge numbers of every flat face, in two long lists.
+#[derive(Default)]
+struct Faces {
+    used: Vec<u32>,
+    points: Vec<u32>,
+    edges: Vec<usize>,
+    /// Where the points and the edges of each face start and end.
+    ranges: Vec<[usize; 4]>,
+}
+
+impl Faces {
+    fn new(edges: &[Edge], points: usize, planes: usize) -> Self {
+        // Sort the corners by point and then by face, both by counting.
+        let mut start = vec![0usize; points + 1];
+        edges.iter().for_each(|e| [e.a, e.b].iter().for_each(|v| start[*v as usize + 1] += 2));
+        (0..points).for_each(|v| start[v + 1] += start[v]);
+        let mut corners = vec![(0u32, 0u32); 4 * edges.len()];
+        for e in edges {
+            for v in [e.a, e.b] {
+                let at = &mut start[v as usize];
+                corners[*at] = (v, e.left);
+                corners[*at + 1] = (v, e.right);
+                *at += 2;
+            }
         }
+        let mut count = vec![0usize; planes];
+        edges.iter().for_each(|e| [e.left, e.right].iter().for_each(|f| count[*f as usize] += 1));
+        let mut ranges = vec![[0; 4]; planes];
+        let mut total = 0;
+        for (range, n) in ranges.iter_mut().zip(&count) {
+            *range = [2 * total, 2 * total, total, total];
+            total += n;
+        }
+        let mut faces = Faces {
+            used: (0..planes as u32).filter(|f| count[*f as usize] > 0).collect(),
+            points: vec![u32::MAX; 2 * total],
+            edges: vec![0; total],
+            ranges,
+        };
+        for (v, f) in corners {
+            let [from, to, ..] = &mut faces.ranges[f as usize];
+            if *to == *from || faces.points[*to - 1] != v {
+                faces.points[*to] = v;
+                *to += 1;
+            }
+        }
+        for (i, e) in edges.iter().enumerate() {
+            for f in [e.left, e.right] {
+                let to = &mut faces.ranges[f as usize][3];
+                faces.edges[*to] = i;
+                *to += 1;
+            }
+        }
+        faces
     }
-    for (points, _) in map.values_mut() {
-        points.sort_unstable();
-        points.dedup();
+    fn points(&self, face: u32) -> &[u32] {
+        let [from, to, ..] = self.ranges[face as usize];
+        &self.points[from..to]
     }
-    map
+    fn edges(&self, face: u32) -> &[usize] {
+        let [.., from, to] = self.ranges[face as usize];
+        &self.edges[from..to]
+    }
 }
 
 /// Distance from a point to a segment, when the point lies beside it and not at an end.
@@ -92,23 +141,31 @@ struct Shaper {
     edges: Vec<Edge>,
     planes: Vec<Plane>,
     tolerance: f64,
+    /// Kept as long as the edges stay the same.
+    faces: Option<Rc<Faces>>,
 }
 
 impl Shaper {
+    fn faces(&mut self) -> Rc<Faces> {
+        let (edges, points, planes) = (&self.edges, self.points.len(), self.planes.len());
+        self.faces.get_or_insert_with(|| Rc::new(Faces::new(edges, points, planes))).clone()
+    }
+
     /// Neighbouring faces in one plane become one face.
     fn join_planes(&mut self) -> bool {
-        let map = by_plane(&self.edges);
+        let map = self.faces();
         let mut sets = Sets::new(self.planes.len());
-        let mut asked = BTreeSet::new();
+        let mut asked: Set<u64> = Set::default();
         let mut changed = false;
         for e in &self.edges {
             let pair = (e.left.min(e.right), e.left.max(e.right));
-            if pair.0 == pair.1 || !asked.insert(pair) {
+            if pair.0 == pair.1 || !asked.insert(u64::from(pair.0) << 32 | u64::from(pair.1)) {
                 continue;
             }
             let (p, q) = (self.planes[pair.0 as usize], self.planes[pair.1 as usize]);
-            let flat =
-                |plane: &Plane, other: u32| map[&other].0.iter().all(|v| (dot(plane.n, self.points[*v as usize]) - plane.d).abs() < self.tolerance);
+            let flat = |plane: &Plane, other: u32| {
+                map.points(other).iter().all(|v| (dot(plane.n, self.points[*v as usize]) - plane.d).abs() < self.tolerance)
+            };
             if dot(p.n, q.n) > 1.0 - 5e-9 && flat(&p, pair.1) && flat(&q, pair.0) {
                 changed |= sets.join(pair.0, pair.1);
             }
@@ -118,14 +175,22 @@ impl Shaper {
         }
         let before = self.edges.len();
         self.edges.retain(|e| e.left != e.right);
-        changed || self.edges.len() != before
+        changed |= self.edges.len() != before;
+        if changed {
+            self.faces = None;
+        }
+        changed
     }
 
     /// Points of one face that are closer than the tolerance become one point.
     fn join_points(&mut self) -> bool {
         let mut sets = Sets::new(self.points.len());
         let mut changed = false;
-        for (mut points, _) in by_plane(&self.edges).into_values() {
+        let map = self.faces();
+        let mut points = Vec::new();
+        for f in &map.used {
+            points.clear();
+            points.extend_from_slice(map.points(*f));
             let at = |v: u32| self.points[v as usize];
             points.sort_by(|a, b| at(*a)[0].total_cmp(&at(*b)[0]).then(a.cmp(b)));
             for (i, a) in points.iter().enumerate() {
@@ -140,14 +205,19 @@ impl Shaper {
         for e in &mut self.edges {
             (e.a, e.b) = (sets.find(e.a), sets.find(e.b));
         }
+        let before = self.edges.len();
         self.edges.retain(|e| e.a != e.b);
+        if changed || self.edges.len() != before {
+            self.faces = None;
+        }
         changed
     }
 
     /// An edge that passes through a point of its own face is divided there.
     fn divide_edges(&mut self) -> bool {
         let mut cuts: BTreeMap<usize, Vec<u32>> = BTreeMap::new();
-        for (points, edges) in by_plane(&self.edges).values() {
+        let map = self.faces();
+        for (points, edges) in map.used.iter().map(|f| (map.points(*f), map.edges(*f))) {
             let at = |v: u32| self.points[v as usize];
             let [low, high] = bounds(points.iter().map(|v| at(*v)));
             let axis = (0..3).fold(0, |best, i| if high[i] - low[i] > high[best] - low[best] { i } else { best });
@@ -180,6 +250,7 @@ impl Shaper {
                 from = v;
             }
             self.edges[*i].a = from;
+            self.faces = None;
         }
         !cuts.is_empty()
     }
@@ -187,9 +258,17 @@ impl Shaper {
     /// Where a face runs along a line and straight back, it has no width there.
     /// The faces on its two sides then meet directly.
     fn close_slits(&mut self) -> bool {
+        // Only edges between the same two points can close.
+        let ends = |e: &Edge| u64::from(e.a.min(e.b)) << 32 | u64::from(e.a.max(e.b));
+        let mut keys: Vec<(u64, usize)> = self.edges.iter().enumerate().map(|(i, e)| (ends(e), i)).collect();
+        keys.sort_unstable();
+        let mut queue: Vec<usize> = keys.chunk_by(|a, b| a.0 == b.0).filter(|c| c.len() > 1).flatten().map(|k| k.1).collect();
+        if queue.is_empty() {
+            return false;
+        }
+        queue.sort_unstable_by(|a, b| b.cmp(a));
         let mut open: BTreeMap<(u32, u32, u32), Vec<usize>> = BTreeMap::new();
         let mut alive = vec![true; self.edges.len()];
-        let mut queue: Vec<usize> = (0..self.edges.len()).rev().collect();
         let mut changed = false;
         while let Some(i) = queue.pop() {
             if !alive[i] {
@@ -221,17 +300,19 @@ impl Shaper {
         }
         let mut keep = alive.iter();
         self.edges.retain(|_| *keep.next().expect("one each"));
+        if changed {
+            self.faces = None;
+        }
         changed
     }
 
     /// Faces that lie in one plane, when they look both ways and lie over the same area.
-    fn layers(&self) -> Vec<Vec<u32>> {
-        let map = by_plane(&self.edges);
-        let used: Vec<u32> = map.keys().copied().collect();
+    fn layers(&mut self) -> Vec<Vec<u32>> {
+        let map = self.faces();
         let plane = |f: u32| self.planes[f as usize];
         // Distance along the normal, whichever way the face looks.
         let depth = |f: u32| plane(f).d.abs();
-        let mut order = used.clone();
+        let mut order = map.used.clone();
         order.sort_by(|a, b| depth(*a).total_cmp(&depth(*b)).then(a.cmp(b)));
         let mut done = BTreeSet::new();
         let mut result = Vec::new();
@@ -243,14 +324,14 @@ impl Shaper {
             let mut group = vec![*f];
             for g in order[i + 1..].iter().take_while(|g| depth(**g) - depth(*f) < 200.0 * self.tolerance) {
                 let parallel = dot(plane(*g).n, p.n).abs() > 1.0 - 5e-9;
-                if parallel && !done.contains(g) && map[g].0.iter().all(|v| (dot(p.n, self.points[*v as usize]) - p.d).abs() < self.tolerance) {
+                if parallel && !done.contains(g) && map.points(*g).iter().all(|v| (dot(p.n, self.points[*v as usize]) - p.d).abs() < self.tolerance) {
                     done.insert(*g);
                     group.push(*g);
                 }
             }
             let space = |same: bool| {
                 let faces = group.iter().filter(|g| (dot(plane(**g).n, p.n) > 0.0) == same);
-                let [low, high] = bounds(faces.flat_map(|g| map[g].0.iter().map(|v| self.points[*v as usize])));
+                let [low, high] = bounds(faces.flat_map(|g| map.points(*g).iter().map(|v| self.points[*v as usize])));
                 [low.map(|v| v - self.tolerance), high.map(|v| v + self.tolerance)]
             };
             if overlap(&space(true), &space(false)) {
@@ -377,6 +458,7 @@ impl Shaper {
             all
         };
         let changed = plain(&before) != plain(&made);
+        self.faces = None;
         self.edges = rest;
         self.edges.extend(made);
         Ok(changed)
@@ -410,6 +492,7 @@ impl Shaper {
         }
         let mut keep = alive.iter();
         self.edges.retain(|_| *keep.next().expect("one each"));
+        self.faces = None;
     }
 
     /// Closed loops of one face, with the face on their left.
@@ -459,15 +542,16 @@ impl Shaper {
         Ok(loops)
     }
 
-    fn triangles(&self) -> Result<Vec<(u32, [u32; 3])>> {
+    fn triangles(&mut self) -> Result<Vec<(u32, [u32; 3])>> {
         let mut result = Vec::new();
-        for (face, (points, list)) in by_plane(&self.edges) {
+        let map = self.faces();
+        for (face, points, list) in map.used.iter().map(|f| (*f, map.points(*f), map.edges(*f))) {
             if points.len() > CORNERS {
                 return fail("G_LIMIT", format!("One flat face has more than {CORNERS} corners. Use fewer holes or fewer segments."));
             }
             let (u, v) = across(self.planes[face as usize].n);
             let flat = |p: u32| -> P2 { [self.points[p as usize][u], self.points[p as usize][v]] };
-            let loops = self.loops(face, &list, &flat)?;
+            let loops = self.loops(face, list, &flat)?;
             if loops.iter().any(|l| l.len() < 3) {
                 return Err(touching());
             }
@@ -537,7 +621,7 @@ pub fn tolerance(points: &[V3]) -> f64 {
 
 /// Points and edges as the combination left them, to a clean closed solid.
 pub fn tidy(points: Vec<V3>, edges: Vec<Edge>, planes: Vec<Plane>) -> Result<Body> {
-    let mut s = Shaper { tolerance: tolerance(&points), points, edges, planes };
+    let mut s = Shaper { tolerance: tolerance(&points), points, edges, planes, faces: None };
     for _ in 0..16 {
         let changed = [s.join_planes(), s.join_points(), s.divide_edges(), s.close_slits(), s.cancel_layers()?];
         if !changed.contains(&true) {

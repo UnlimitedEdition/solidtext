@@ -9,8 +9,7 @@ use crate::kernel;
 use crate::mesh::{fail, inspect_solid, Mesh, Stats};
 use crate::num::{add, cross, dot, sub, V3};
 use crate::predicates::{orient, P2};
-use crate::scene::{apply, rigid};
-use std::collections::BTreeMap;
+use crate::scene::{apply, rigid, signature};
 
 /// A hole along X (axis 0) or Z (axis 2): radius, two centre coordinates, segments.
 pub type CrossHole = (usize, [f64; 4]);
@@ -40,17 +39,17 @@ fn touches_itself(body: &Body, work: &mut Work) -> Result<bool> {
     let near = 0.5 * tolerance(&body.points);
     let wide = |[low, high]: Bounds| [low.map(|v| v - near), high.map(|v| v + near)];
     let at = |v: u32| body.points[v as usize];
-    let mut around: Vec<Vec<u32>> = vec![Vec::new(); body.points.len()];
-    let mut edges: BTreeMap<(u32, u32), Vec<u32>> = BTreeMap::new();
+    // The surface is closed, so every edge comes twice.
+    let mut sides: Vec<([u32; 2], u32)> = Vec::with_capacity(3 * body.faces.len());
     for (t, plane) in body.faces.iter().zip(&body.plane) {
-        for k in 0..3 {
-            let (a, b) = (t[k], t[(k + 1) % 3]);
-            around[a as usize].push(*plane);
-            edges.entry((a.min(b), a.max(b))).or_default().push(*plane);
-        }
+        sides.extend([(t[0], t[1]), (t[1], t[2]), (t[2], t[0])].map(|(a, b)| ([a.min(b), a.max(b)], *plane)));
     }
+    sides.sort_unstable();
     let apart = |a: &[u32], b: &[u32]| !a.iter().any(|p| b.contains(p));
-    let edges: Vec<([u32; 2], Vec<u32>)> = edges.into_iter().filter(|(_, p)| p[0] != p[1]).map(|((a, b), p)| ([a, b], p)).collect();
+    let edges: Vec<([u32; 2], [u32; 2])> = sides.chunks_exact(2).filter(|p| p[0].1 != p[1].1).map(|p| (p[0].0, [p[0].1, p[1].1])).collect();
+    // A corner lies on the same flat faces as its edges between them.
+    let mut around: Vec<Vec<u32>> = vec![Vec::new(); body.points.len()];
+    edges.iter().for_each(|(e, planes)| e.iter().for_each(|v| around[*v as usize].extend(planes)));
     let tree = Tree::new(edges.iter().map(|(e, _)| bounds(e.map(at))).collect());
     let mut found = Vec::new();
     for (i, (e, planes)) in edges.iter().enumerate() {
@@ -72,7 +71,13 @@ fn touches_itself(body: &Body, work: &mut Work) -> Result<bool> {
         for f in &found {
             let (plane, [a, b, c]) = (&body.planes[body.plane[*f] as usize], body.faces[*f].map(at));
             let over = |a: V3, b: V3| dot(cross(sub(b, a), sub(*p, a)), plane.n) > 0.0;
-            if apart(&around[v], &[body.plane[*f]]) && (dot(*p, plane.n) - plane.d).abs() < near && over(a, b) && over(b, c) && over(c, a) {
+            if (dot(*p, plane.n) - plane.d).abs() < near
+                && !body.faces[*f].contains(&(v as u32))
+                && apart(&around[v], &[body.plane[*f]])
+                && over(a, b)
+                && over(b, c)
+                && over(c, a)
+            {
                 return Ok(true);
             }
         }
@@ -332,8 +337,20 @@ fn drill(base: Body, holes: &[CrossHole], work: &mut Work) -> Result<Body> {
     remove(base, tools, work)
 }
 
-/// The solid of one part in its own coordinates.
+/// The solid of one part in its own coordinates, made once for equal parts.
 fn solid(part: &Part, work: &mut Work) -> Result<Body> {
+    let key = signature(part);
+    if let Some((body, cost)) = work.memory.find(&key) {
+        work.pay(cost as usize)?;
+        return Ok(body);
+    }
+    let before = work.left;
+    let made = build(part, work)?;
+    work.memory.keep(key, &made, before - work.left);
+    Ok(made)
+}
+
+fn build(part: &Part, work: &mut Work) -> Result<Body> {
     let base = match &part.solids {
         None if part.op.starts_with("asset") => return Err(Error::new("K3_ASSET", "Imported meshes are not available here.")),
         None => {

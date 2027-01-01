@@ -6,6 +6,7 @@
 - Dialect 0.7: holes along X and Z on every shape, with `holeX`, `holeZ`, `holesX` and `holesZ`.
 - Dialect 0.7: `revolve` for hollow turned parts and slices, `thread` with the ISO metric profile, `spring` and `knurl`. Corners of `extrude` and `revolve` profiles can be rounded or cut with `fillet` and `chamfer`.
 - `check --json` reports `pieces` for scenes with such parts. Programs in dialects 0.2 to 0.6 give the same results as before.
+- Cutting and joining is about twice as fast, with exactly the same results. In the editor, solids that did not change since the last edit are not calculated again.
 - Words from other tools now lead to the right word here: `cube` to `box`, `translate` to `at`, `color red` to `#ff0000`, inches to millimetres. Before, `cube` suggested `tube`.
 - For contributors: how the code works, good first tasks, and forms for issues.
 

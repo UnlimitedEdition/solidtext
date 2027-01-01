@@ -12,7 +12,7 @@ use crate::error::Result;
 use crate::faces::{tidy, Edge};
 use crate::mesh::{fail, Map};
 use crate::num::{add, cross, dot, hypot, sub, unit, V3};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Op {
@@ -40,67 +40,119 @@ pub struct Body {
 pub type Bounds = [V3; 2];
 pub fn bounds(points: impl IntoIterator<Item = V3>) -> Bounds {
     let start = [[f64::INFINITY; 3], [f64::NEG_INFINITY; 3]];
-    points.into_iter().fold(start, |[low, high], p| [std::array::from_fn(|i| low[i].min(p[i])), std::array::from_fn(|i| high[i].max(p[i]))])
+    let less = |a: f64, b: f64| if b < a { b } else { a };
+    let more = |a: f64, b: f64| if b > a { b } else { a };
+    points
+        .into_iter()
+        .fold(start, |[l, h], p| [[less(l[0], p[0]), less(l[1], p[1]), less(l[2], p[2])], [more(h[0], p[0]), more(h[1], p[1]), more(h[2], p[2])]])
 }
 pub fn overlap(a: &Bounds, b: &Bounds) -> bool {
-    (0..3).all(|i| a[0][i] <= b[1][i] && b[0][i] <= a[1][i])
+    let on = |i: usize| (a[0][i] <= b[1][i]) & (b[0][i] <= a[1][i]);
+    on(0) & on(1) & on(2)
+}
+
+/// The name of a shape and all its numbers.
+pub type Key = (String, Vec<u64>);
+
+/// Finished solids with the work they took. Taking one from here costs the same
+/// work again, so what a program gives never depends on what was built before.
+#[derive(Default)]
+pub struct Memory {
+    solids: HashMap<Key, Made>,
+    round: u64,
+}
+struct Made {
+    body: Body,
+    work: u64,
+    round: u64,
+}
+impl Memory {
+    pub fn find(&mut self, key: &Key) -> Option<(Body, u64)> {
+        let made = self.solids.get_mut(key)?;
+        made.round = self.round;
+        Some((made.body.clone(), made.work))
+    }
+    pub fn keep(&mut self, key: Key, body: &Body, work: u64) {
+        self.solids.insert(key, Made { body: body.clone(), work, round: self.round });
+    }
+    /// After a scene, forget what it did not use. After a mistake keep the rest
+    /// too, because the next text is probably the corrected one.
+    pub fn end_round(&mut self, complete: bool) {
+        let size: usize = self.solids.values().map(|m| m.body.faces.len()).sum();
+        if complete || size > 500_000 {
+            self.solids.retain(|_, m| m.round == self.round);
+        }
+        self.round += 1;
+    }
 }
 
 /// How many pairs of an edge and a face one scene may compare.
-pub struct Work(pub u64);
+pub struct Work {
+    pub left: u64,
+    /// Solids that were made before, so that equal ones are not made again.
+    pub memory: Memory,
+}
 impl Work {
     pub fn pay(&mut self, amount: usize) -> Result<()> {
-        match self.0.checked_sub(amount as u64) {
-            Some(left) => self.0 = left,
+        match self.left.checked_sub(amount as u64) {
+            Some(left) => self.left = left,
             None => return fail("G_LIMIT", "Too much cutting and joining in one scene. Use fewer solids or fewer segments."),
         }
         Ok(())
     }
 }
 
-/// Boxes around faces, halved until few are left.
+/// Boxes of a leaf, and nodes under one node of the next level.
+const FAN: usize = 4;
+
+/// Boxes around faces, sorted so that neighbours in space are neighbours in the
+/// list. Every level holds one box around each four of the level below.
 pub struct Tree {
-    nodes: Vec<(Bounds, usize, usize, usize)>,
     order: Vec<u32>,
-    boxes: Vec<Bounds>,
+    levels: Vec<Vec<Bounds>>,
+}
+
+/// Spread the lowest ten bits, with two free places after each.
+fn spread(v: u64) -> u64 {
+    let v = (v | v << 16) & 0x0300_00FF;
+    let v = (v | v << 8) & 0x0300_F00F;
+    let v = (v | v << 4) & 0x030C_30C3;
+    (v | v << 2) & 0x0924_9249
 }
 
 impl Tree {
     pub fn new(boxes: Vec<Bounds>) -> Self {
-        let mut tree = Tree { nodes: Vec::new(), order: (0..boxes.len() as u32).collect(), boxes };
-        tree.split(0, tree.order.len());
-        tree
-    }
-    /// A node holds its range, and the place of its second half or 0.
-    fn split(&mut self, from: usize, to: usize) {
-        let own = self.order[from..to].iter().flat_map(|i| self.boxes[*i as usize]);
-        let around = bounds(own);
-        let node = self.nodes.len();
-        self.nodes.push((around, from, to, 0));
-        if to - from <= 8 {
-            return;
+        let middle = |b: &Bounds| -> V3 { std::array::from_fn(|i| b[0][i] + b[1][i]) };
+        let [low, high] = bounds(boxes.iter().map(middle));
+        let scale: V3 = std::array::from_fn(|i| if high[i] > low[i] { 1023.0 / (high[i] - low[i]) } else { 0.0 });
+        let place = |b: &Bounds| {
+            let m = middle(b);
+            (0..3).fold(0, |code, i| code | spread(((m[i] - low[i]) * scale[i]) as u64) << i)
+        };
+        let mut keys: Vec<u64> = boxes.iter().enumerate().map(|(i, b)| place(b) << 32 | i as u64).collect();
+        keys.sort_unstable();
+        let order: Vec<u32> = keys.into_iter().map(|k| k as u32).collect();
+        let mut levels = vec![order.iter().map(|i| boxes[*i as usize]).collect::<Vec<_>>()];
+        while levels[levels.len() - 1].len() > FAN {
+            let above = levels[levels.len() - 1].chunks(FAN).map(|c| bounds(c.iter().flatten().copied())).collect();
+            levels.push(above);
         }
-        let axis = (0..3).fold(0, |best, i| if around[1][i] - around[0][i] > around[1][best] - around[0][best] { i } else { best });
-        let boxes = &self.boxes;
-        let center = |i: &u32| boxes[*i as usize][0][axis] + boxes[*i as usize][1][axis];
-        let half = (to - from) / 2;
-        self.order[from..to].select_nth_unstable_by(half, |a, b| center(a).total_cmp(&center(b)).then(a.cmp(b)));
-        self.split(from, from + half);
-        self.nodes[node].3 = self.nodes.len();
-        self.split(from + half, to);
+        Tree { order, levels }
     }
     pub fn query(&self, target: &Bounds, mut found: impl FnMut(usize)) {
-        let mut stack = vec![0];
-        while let Some(at) = stack.pop() {
-            let (around, from, to, second) = &self.nodes[at];
-            if !overlap(around, target) {
-                continue;
+        self.visit(self.levels.len() - 1, 0, target, &mut found);
+    }
+    /// Look at four boxes of one level, and below those that the target reaches.
+    fn visit(&self, level: usize, from: usize, target: &Bounds, found: &mut impl FnMut(usize)) {
+        let boxes = &self.levels[level];
+        for i in from..boxes.len().min(from + FAN) {
+            if overlap(&boxes[i], target) {
+                if level == 0 {
+                    found(self.order[i] as usize);
+                } else {
+                    self.visit(level - 1, i * FAN, target, found);
+                }
             }
-            if *second > 0 {
-                stack.extend([*second, at + 1]);
-                continue;
-            }
-            self.order[*from..*to].iter().filter(|i| overlap(&self.boxes[**i as usize], target)).for_each(|i| found(*i as usize));
         }
     }
 }

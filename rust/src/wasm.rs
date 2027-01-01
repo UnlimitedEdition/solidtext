@@ -7,6 +7,7 @@
 //! A request is a list of fields that end with a zero byte, and then the source:
 //! operation, time, width, height, view, number of parameters, then their names and values.
 #![allow(unsafe_code)] // Only to export the functions and hand out the buffer addresses.
+use crate::boolean::Memory;
 use crate::error::{Error, Result};
 use crate::num::text;
 use crate::{bom, glb, json, kernel, params, png, predicates, scene, stl};
@@ -15,6 +16,8 @@ use std::cell::RefCell;
 thread_local! {
     static REQUEST: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static REPLY: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// Solids of the last scene, for the next one: most changes leave most solids as they are.
+    static MEMORY: RefCell<Memory> = RefCell::default();
 }
 
 #[no_mangle]
@@ -99,7 +102,7 @@ fn answer(request: &[u8]) -> Result<Vec<u8>> {
         _ => {}
     }
     let (patched, plan) = params::patch(source, &changes)?;
-    let scene = scene::build(plan)?;
+    let scene = MEMORY.with_borrow_mut(|memory| scene::build_again(plan, memory))?;
     Ok(match op {
         "check" => json::stats(&scene).into_bytes(),
         "parts" => json::rows(&bom::parts(&scene)).into_bytes(),

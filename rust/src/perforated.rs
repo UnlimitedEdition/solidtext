@@ -155,19 +155,29 @@ fn bridge(p: &[P2], ring: &mut Vec<usize>, holes: &mut Vec<Vec<usize>>) -> Resul
 
 /// The same for faces with very many holes: take the hole that reaches furthest
 /// along the first axis, and try the closest points of the outline first.
-fn bridge_next(p: &[P2], ring: &mut Vec<usize>, holes: &mut Vec<Vec<usize>>) -> Result<()> {
-    let reach = |h: &Vec<usize>| h.iter().fold(f64::NEG_INFINITY, |m, v| m.max(p[*v][0]));
-    let h = (0..holes.len()).fold(0, |best, i| if reach(&holes[i]) > reach(&holes[best]) { i } else { best });
+fn bridge_next(p: &[P2], ring: &mut Vec<usize>, holes: &mut Vec<Vec<usize>>, reach: &mut Vec<f64>) -> Result<()> {
+    let h = (0..holes.len()).fold(0, |best, i| if reach[i] > reach[best] { i } else { best });
     let mut corners: Vec<usize> = (0..holes[h].len()).collect();
     corners.sort_by(|a, b| p[holes[h][*b]][0].total_cmp(&p[holes[h][*a]][0]).then(a.cmp(b)));
     for m in corners {
         let b = holes[h][m];
         let far = |k: usize| (p[ring[k]][0] - p[b][0]) * (p[ring[k]][0] - p[b][0]) + (p[ring[k]][1] - p[b][1]) * (p[ring[k]][1] - p[b][1]);
         let mut order: Vec<(f64, usize)> = (0..ring.len()).map(|k| (far(k), k)).collect();
-        order.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+        let closer = |x: &(f64, usize), y: &(f64, usize)| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1));
         let fits = |k: usize| opens_toward(p, ring, k, p[b]) && clear(p, ring, ring[k], b) && holes.iter().all(|r| clear(p, r, ring[k], b));
-        if let Some((_, k)) = order.into_iter().find(|(_, k)| fits(*k)) {
+        // One of the closest few almost always fits. Sort the rest only when none does.
+        let few = order.len().min(8);
+        if few < order.len() {
+            order.select_nth_unstable_by(few, closer);
+        }
+        order[..few].sort_unstable_by(closer);
+        let found = order[..few].iter().map(|o| o.1).find(|k| fits(*k)).or_else(|| {
+            order[few..].sort_unstable_by(closer);
+            order[few..].iter().map(|o| o.1).find(|k| fits(*k))
+        });
+        if let Some(k) = found {
             let hole = holes.swap_remove(h);
+            reach.swap_remove(h);
             let cut: Vec<usize> = hole[m..].iter().chain(&hole[..=m]).chain([&ring[k]]).copied().collect();
             ring.splice(k + 1..k + 1, cut);
             return Ok(());
@@ -182,6 +192,10 @@ fn clip(p: &[P2], ring: &[usize]) -> Result<Vec<[usize; 3]>> {
     let mut prev: Vec<usize> = (0..n).map(|i| (i + n - 1) % n).collect();
     let at = |i: usize| p[ring[i]];
     let mut reflex: Vec<bool> = (0..n).map(|i| orient(at(prev[i]), at(i), at(next[i])) <= 0).collect();
+    // Only a reflex corner can obstruct an ear. They are searched by first axis.
+    // A corner that is not reflex stays so, because clipping makes corners smaller.
+    let mut hollow: Vec<(f64, usize)> = (0..n).filter(|i| reflex[*i]).map(|i| (at(i)[0], i)).collect();
+    hollow.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     let mut triangles = Vec::with_capacity(n);
     let (mut left, mut i, mut misses) = (n, 0, 0);
     while left > 3 {
@@ -191,18 +205,14 @@ fn clip(p: &[P2], ring: &[usize]) -> Result<Vec<[usize; 3]>> {
             let (x, y, z) = (at(a), at(i), at(c));
             let low = [x[0].min(y[0]).min(z[0]), x[1].min(y[1]).min(z[1])];
             let high = [x[0].max(y[0]).max(z[0]), x[1].max(y[1]).max(z[1])];
-            // Only a reflex vertex can obstruct an ear. Include the boundary.
-            let mut k = next[c];
-            while k != a {
-                let q = at(k);
-                let own = ring[k] == ring[a] || ring[k] == ring[i] || ring[k] == ring[c];
-                let near = q[0] >= low[0] && q[0] <= high[0] && q[1] >= low[1] && q[1] <= high[1];
-                if reflex[k] && !own && near && orient(x, y, q) >= 0 && orient(y, z, q) >= 0 && orient(z, x, q) >= 0 {
-                    ear = false;
-                    break;
-                }
-                k = next[k];
-            }
+            // Include the boundary.
+            let first = hollow.partition_point(|(x, _)| *x < low[0]);
+            ear = !hollow[first..].iter().take_while(|(x, _)| *x <= high[0]).any(|(_, k)| {
+                let q = at(*k);
+                let own = ring[*k] == ring[a] || ring[*k] == ring[i] || ring[*k] == ring[c];
+                let near = q[1] >= low[1] && q[1] <= high[1];
+                near && reflex[*k] && !own && orient(x, y, q) >= 0 && orient(y, z, q) >= 0 && orient(z, x, q) >= 0
+            });
         }
         if ear {
             triangles.push([ring[a], ring[i], ring[c]]);
@@ -210,8 +220,8 @@ fn clip(p: &[P2], ring: &[usize]) -> Result<Vec<[usize; 3]>> {
             prev[c] = a;
             left -= 1;
             misses = 0;
-            reflex[a] = orient(at(prev[a]), at(a), at(c)) <= 0;
-            reflex[c] = orient(at(a), at(c), at(next[c])) <= 0;
+            reflex[a] = reflex[a] && orient(at(prev[a]), at(a), at(c)) <= 0;
+            reflex[c] = reflex[c] && orient(at(a), at(c), at(next[c])) <= 0;
             i = next[c]; // Skipping one vertex spreads the fans and limits slivers.
         } else {
             i = c;
@@ -277,9 +287,10 @@ fn relax(p: &[P2], triangles: &mut [[usize; 3]]) {
 pub fn fill(points: &[P2], rings: &[Vec<usize>], many: bool) -> Result<Vec<[usize; 3]>> {
     let mut outline = rings[0].clone();
     let mut holes = rings[1..].to_vec();
+    let mut reach: Vec<f64> = holes.iter().map(|h| h.iter().fold(f64::NEG_INFINITY, |m, v| m.max(points[*v][0]))).collect();
     while !holes.is_empty() {
         if many {
-            bridge_next(points, &mut outline, &mut holes)?;
+            bridge_next(points, &mut outline, &mut holes, &mut reach)?;
         } else {
             bridge(points, &mut outline, &mut holes)?;
         }

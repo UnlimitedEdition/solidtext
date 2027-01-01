@@ -1,9 +1,16 @@
 # Solidtext command line
 
-Needs Node 22 or newer and nothing else. Run from a copy of the repository:
+Two programs with the same commands. With Node 22 or newer, from a copy of the repository:
 
 ```
 node bin/solidtext.mjs <command> <file.solid> [options]
+```
+
+As a native program, which needs nothing else to run and starts much faster. Build it with Rust 1.80 or newer:
+
+```
+cargo install --git https://github.com/UnlimitedEdition/solidtext solidtext
+solidtext <command> <file.solid> [options]
 ```
 
 Use `-` as the file to read the program from standard input.

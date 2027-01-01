@@ -24,13 +24,19 @@ scene Table {
 
 ## Use
 
-The editor runs in the browser at the link above. To work offline, download this repository and open `web/dist/index.html`: it is one file and sends nothing. Or use the command line (Node 22 or newer, no dependencies):
+The editor runs in the browser at the link above. To work offline, download this repository and open `web/dist/index.html`: it is one file and sends nothing. Or use the command line (Node 22 or newer, no npm dependencies):
 
 ```
 node bin/solidtext.mjs check  model.solid
 node bin/solidtext.mjs build  model.solid -o model.glb --set width=1600mm
 node bin/solidtext.mjs render model.solid -o model.png
 node bin/solidtext.mjs parts  model.solid -o parts.csv
+```
+
+The core is written in Rust. Build it as a native program that needs no Node:
+
+```
+cargo install --git https://github.com/UnlimitedEdition/solidtext solidtext
 ```
 
 From JavaScript:
@@ -60,7 +66,7 @@ In a first small test a model that had never seen the language wrote 10 of 10 ha
 
 ## Status
 
-Alpha. The language can still change. Overlapping parts are not merged into one solid, there are no textures, and GLB files cannot be imported yet. This is not a replacement for CAD in certified engineering work.
+Alpha. The language can still change. Overlapping parts are not merged into one solid, there are no textures, and GLB files cannot be imported yet. This is not a replacement for CAD in certified engineering work. What comes next is in the [roadmap](ROADMAP.md).
 
 Questions and bugs: [issues](https://github.com/UnlimitedEdition/solidtext/issues) or kontakt@toske.gradovi.rs. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 

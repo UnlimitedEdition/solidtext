@@ -1,11 +1,9 @@
-import { compile } from '../compiler/compiler.mjs';
-import { build } from '../runtime/scene.mjs';
+import { build, load as start, patch, toCSV, toGLB, toParts, toSTL } from '../lib/core.mjs';
 import { View } from '../renderer/view.mjs';
-import { patchParameters } from '../interchange/parameter-editor.mjs';
-import { exportGLB } from '../interchange/glb.mjs';
-import { encodeSTL } from '../lib/stl.mjs';
-import { partsCSV, partsList } from '../lib/bom.mjs';
-import { EXAMPLES, GUIDE } from 'solidtext:content';
+import { CORE, EXAMPLES, GUIDE } from 'solidtext:content';
+
+// The core travels inside this file, packed as text.
+start(await new Response(new Blob([Uint8Array.from(atob(CORE), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 
 const $ = id => document.getElementById(id), code = $('code');
 const LIMIT = 32768, WORK = 'solidtext-work', MINE = 'solidtext-mine';
@@ -26,7 +24,7 @@ function keep() {
   if ($('example').value === '') store.set(MINE, code.value);
 }
 
-let view = null, model = null, plan = null, selected = null, ranges = new Map(), timer = 0, keepDraft = true;
+let view = null, model = null, plan = null, built = '', selected = null, ranges = new Map(), timer = 0, keepDraft = true;
 try { view = new View($('view')); } catch { view = null; }
 if (!view?.ready) { view = null; $('view').hidden = true; $('nogl').hidden = false; document.querySelector('.views').hidden = true; }
 const HOME = { yaw: 0.6, elevation: 0.5, zoom: 1.05, perspective: true };
@@ -41,9 +39,9 @@ function update(fromControls = false) {
   clearTimeout(timer);
   let error = null;
   try {
-    const nextPlan = compile(code.value), next = build(nextPlan, null, null, null, model);
+    const source = code.value, next = build(source, { previous: model });
     if (view) view.adopt(view.stage(next, true));
-    plan = nextPlan; model = next;
+    plan = next; model = next; built = source;
     if (!model.parts.some(p => p.id === selected)) select(null);
   } catch (e) { error = e; }
   draw(); report(error); gutter(error?.line);
@@ -69,7 +67,7 @@ function facts() {
 // Parts list. Rows are written only while the list is open.
 let parts = null;
 function inventory() {
-  parts = partsList(model);
+  parts = toParts(built);
   $('total').textContent = [parts.rows.length + ' different', parts.pipe ? number(parts.pipe / 1000, 2) + ' m of pipe' : '', parts.mass ? number(parts.mass, 1) + ' kg' : ''].filter(Boolean).join(' · ');
   $('unweighed').textContent = parts.unweighed ? 'Parts without density(): ' + number(parts.unweighed) + '. Their mass is not included.' : '';
   if (!$('list').open) return;
@@ -79,7 +77,7 @@ function inventory() {
   }));
 }
 $('list').ontoggle = () => { if (model) inventory(); };
-$('csv').onclick = () => download(partsCSV(parts, { decimalComma: (1.5).toLocaleString().includes(',') }), '-parts.csv', 'text/csv');
+$('csv').onclick = () => download(toCSV(built, { decimalComma: (1.5).toLocaleString().includes(',') }), '-parts.csv', 'text/csv');
 
 // Line numbers follow the text area.
 let shownLines = 0, shownBad = 0;
@@ -116,7 +114,7 @@ function rangeFor({ name, kind, value }) {
 const tidy = v => String(Number(v.toFixed(6)));
 function change(name, text) {
   try {
-    const next = patchParameters(code.value, { [name]: text }).source, top = code.scrollTop;
+    const next = patch(code.value, { [name]: text }), top = code.scrollTop;
     code.value = next; code.scrollTop = top; keepDraft = true; update(true); return true;
   } catch (e) {
     if (e.line) report(e); else toast('Edit ' + name + ' directly in the code.');
@@ -180,8 +178,8 @@ function download(data, extension, type) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = (plan?.scene ?? 'model') + extension;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
-$('glb').onclick = () => { try { download(exportGLB(model, 0, null, { normals: true }), '.glb', 'model/gltf-binary'); } catch (e) { toast(e.message); } };
-$('stl').onclick = () => download(encodeSTL(model), '.stl', 'model/stl');
+$('glb').onclick = () => { try { download(toGLB(built), '.glb', 'model/gltf-binary'); } catch (e) { toast(e.message); } };
+$('stl').onclick = () => download(toSTL(built), '.stl', 'model/stl');
 $('save').onclick = () => download(code.value, '.solid', 'text/plain');
 $('open').onclick = () => $('file').click();
 $('file').onchange = async () => {
@@ -218,9 +216,9 @@ $('example').onchange = () => {
 };
 addEventListener('hashchange', async () => { const text = await shared(); if (text !== null) { $('example').value = ''; load(text); } });
 
-const start = await shared();
+const linked = await shared();
 let last = null;
 try { last = JSON.parse(store.get(WORK)); } catch { /* unreadable draft */ }
-if (start !== null) { keepDraft = false; $('example').value = ''; load(start); }
+if (linked !== null) { keepDraft = false; $('example').value = ''; load(linked); }
 else if (typeof last?.text === 'string' && last.text.trim()) { $('example').value = EXAMPLES[last.example] ? last.example : ''; load(last.text); }
 else { keepDraft = false; $('example').value = '0'; load(EXAMPLES[0].source); }

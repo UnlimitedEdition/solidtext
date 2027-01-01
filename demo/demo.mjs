@@ -1,7 +1,7 @@
-import { compile } from '../compiler/compiler.mjs';
-import { build } from '../runtime/scene.mjs';
+import { compile } from '../reference/compiler/compiler.mjs';
+import { build } from '../reference/runtime/scene.mjs';
 import { View, cameraFor } from '../renderer/view.mjs';
-import { patchParameters, affectedParts } from '../interchange/parameter-editor.mjs';
+import { patchParameters, affectedParts } from '../reference/interchange/parameter-editor.mjs';
 import kitchenSource from '../examples/kitchen-configurator.solid';
 import { AmbientLight, BufferGeometry, Color, DirectionalLight, ExtrudeGeometry, Mesh, MeshStandardMaterial, OrthographicCamera, Path, Scene, Shape, Vector2, WebGLRenderer } from 'three';
 

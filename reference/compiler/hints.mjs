@@ -32,7 +32,7 @@ export function syntaxHint(expected, next, previous) {
     if (CLAUSES.includes(next.raw)) return ORDER;
     return "End the statement with ';'" + (previous && previous.line < next.line ? " on line " + previous.line + "." : ".");
   }
-  if (expected === "scene") return "Start with: solidtext 0.5; scene Name { ... }";
+  if (expected === "scene") return "Start with: solidtext 0.6; scene Name { ... }";
 }
 
 function distance(a, b) {

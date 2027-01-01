@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compile } from '../compiler/compiler.mjs';
-import { build } from '../runtime/scene.mjs';
+import { compile } from '../reference/compiler/compiler.mjs';
+import { build } from '../reference/runtime/scene.mjs';
 import { check } from '../lib/index.mjs';
 
 const hint = body => { const r = check('solidtext 0.5; scene S {' + body + '}'); assert.equal(r.ok, false, body); return r.errors[0].hint; };

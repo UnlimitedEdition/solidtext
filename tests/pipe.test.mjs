@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { createValidatedMesh as make } from '../geometry/kernel.mjs';
-import { compile } from '../compiler/compiler.mjs';
-import { build, frameAt, pickFrame } from '../runtime/scene.mjs';
+import { createValidatedMesh as make } from '../reference/geometry/kernel.mjs';
+import { compile } from '../reference/compiler/compiler.mjs';
+import { build, frameAt, pickFrame } from '../reference/runtime/scene.mjs';
 import { cameraFor, rayAt } from '../renderer/view.mjs';
 import { check } from '../lib/index.mjs';
 

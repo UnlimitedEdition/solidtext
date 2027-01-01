@@ -15,6 +15,7 @@ Overlapping parts are not merged into one solid. Say so when the model is meant 
 
 ## When asked to change this repository
 
-- Run `npm test`. Keep the language, command line and library free of runtime dependencies.
+- The core is in `rust/`. Run `cargo test` there, then `rust/build-wasm.sh`, then `npm test`. Keep dependencies to the two small ones in `Cargo.toml`.
+- `reference/` is the older JavaScript version. It is used only to check the Rust core, and does not get new features.
 - Never change what an older dialect accepts or produces. See [CONTRIBUTING.md](CONTRIBUTING.md).
-- After editing `renderer/`, `compiler/`, `geometry/`, `runtime/`, `docs/` or `web/`, rebuild the editor: `npm install && npm run build` in `web/`.
+- After editing `rust/`, `renderer/`, `docs/` or `web/`, rebuild the editor: `npm install && npm run build` in `web/`.

@@ -1,0 +1,257 @@
+//! Closed triangle meshes in millimetres, and the proof that they are closed.
+use crate::error::{Error, Result};
+use crate::num::{single, V3};
+use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasherDefault, Hasher};
+
+pub const COORDINATE_LIMIT: f64 = 100_000.0;
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Mesh {
+    pub positions: Vec<V3>,
+    pub indices: Vec<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stats {
+    pub bounds: [V3; 2],
+    pub volume: f64,
+    pub edges: usize,
+    /// Euler characteristic: 2 for a ball, 0 for a ring.
+    pub chi: i64,
+}
+
+/// Mixes well-spread integer keys. The keys come from our own vertex numbers
+/// and coordinates, and their count is bounded.
+#[derive(Default)]
+pub struct Mix(u64);
+impl Hasher for Mix {
+    fn finish(&self) -> u64 {
+        self.0 ^ (self.0 >> 32)
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.write_u64(u64::from(*b));
+        }
+    }
+    fn write_u64(&mut self, n: u64) {
+        self.0 = (self.0.rotate_left(5) ^ n ^ (n >> 29)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    }
+    fn write_usize(&mut self, n: usize) {
+        self.write_u64(n as u64);
+    }
+}
+pub type Map<K, V> = HashMap<K, V, BuildHasherDefault<Mix>>;
+pub type Set<K> = HashSet<K, BuildHasherDefault<Mix>>;
+
+pub fn fail<T>(code: &'static str, message: impl Into<String>) -> Result<T> {
+    Err(Error::new(code, message))
+}
+
+pub fn check_budget(vertices: usize, triangles: usize) -> Result<()> {
+    if vertices > 40_000 || triangles > 70_000 {
+        return fail("G_LIMIT", "A mesh may contain at most 40000 vertices and 70000 triangles.");
+    }
+    Ok(())
+}
+
+pub fn key(p: V3) -> [u64; 3] {
+    p.map(|v| (v + 0.0).to_bits())
+}
+
+fn read_positions(positions: &[V3]) -> Result<([V3; 2], Vec<V3>)> {
+    let (mut min, mut max) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    let mut exact = Set::default();
+    let mut preview = Set::default();
+    let mut rounded = Vec::with_capacity(positions.len());
+    for p in positions {
+        for axis in 0..3 {
+            let value = p[axis];
+            if !value.is_finite() || value.abs() > COORDINATE_LIMIT {
+                return fail("G_RANGE", "Vertex coordinates must be finite and within ±100000 mm.");
+            }
+            min[axis] = min[axis].min(value);
+            max[axis] = max[axis].max(value);
+        }
+        let q = p.map(single);
+        if !exact.insert(key(*p)) {
+            return fail("G_MESH", "Duplicate vertex position.");
+        }
+        if !preview.insert(key(q)) {
+            return fail("G_PRECISION", "Vertices coincide at binary32 precision.");
+        }
+        rounded.push(q);
+    }
+    Ok(([min, max], rounded))
+}
+
+/// Six times the signed volume around a local origin, with compensated
+/// summation. Absolute product magnitudes bound the scale of cancellation.
+struct Volume {
+    origin: V3,
+    sum: f64,
+    correction: f64,
+    scale: f64,
+}
+
+impl Volume {
+    fn new(origin: V3) -> Self {
+        Volume { origin, sum: 0.0, correction: 0.0, scale: 0.0 }
+    }
+
+    fn face(&mut self, a: V3, b: V3, c: V3, code: &'static str) -> Result<V3> {
+        let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let n = crate::num::cross(u, v);
+        let ex = (u[1] * v[2]).abs() + (u[2] * v[1]).abs();
+        let ey = (u[2] * v[0]).abs() + (u[0] * v[2]).abs();
+        let ez = (u[0] * v[1]).abs() + (u[1] * v[0]).abs();
+        if n[0].abs() + n[1].abs() + n[2].abs() <= 16.0 * f64::EPSILON * (ex + ey + ez) {
+            return fail(code, "Degenerate or numerically unresolved triangle.");
+        }
+        let (x, y, z) = (a[0] - self.origin[0], a[1] - self.origin[1], a[2] - self.origin[2]);
+        let term = x * n[0] + y * n[1] + z * n[2] - self.correction;
+        let next = self.sum + term;
+        self.correction = (next - self.sum) - term;
+        self.sum = next;
+        self.scale += x.abs() * ex + y.abs() * ey + z.abs() * ez;
+        Ok(n)
+    }
+
+    fn outward(&self, code: &'static str) -> Result<()> {
+        if self.sum > 64.0 * f64::EPSILON * self.scale {
+            return Ok(());
+        }
+        fail(code, "Expected positive, numerically resolved signed volume and outward winding.")
+    }
+}
+
+fn next_corner(edge: usize) -> usize {
+    if edge % 3 == 2 {
+        edge - 2
+    } else {
+        edge + 1
+    }
+}
+
+const NONE: u32 = u32::MAX;
+
+/// Every outgoing half-edge must belong to exactly one fan at its vertex.
+/// Paired edges alone would also allow two fans pinched at one vertex.
+fn check_links(first: &[u32], degree: &[u32], twin: &[u32]) -> Result<()> {
+    for (start, degree) in first.iter().zip(degree) {
+        if *start == NONE {
+            return fail("G_MESH", "Unreferenced vertex.");
+        }
+        let start = *start as usize;
+        let (mut visited, mut edge) = (0, start);
+        loop {
+            edge = next_corner(twin[edge] as usize);
+            visited += 1;
+            if edge == start || visited >= *degree {
+                break;
+            }
+        }
+        if edge != start || visited != *degree {
+            return fail("G_MESH", "Non-manifold vertex with a disconnected link.");
+        }
+    }
+    Ok(())
+}
+
+fn check_connected(twin: &[u32]) -> Result<()> {
+    let count = twin.len() / 3;
+    let mut seen = vec![false; count];
+    let mut queue = vec![0];
+    seen[0] = true;
+    let mut head = 0;
+    while head < queue.len() {
+        let base = 3 * queue[head];
+        head += 1;
+        for t in &twin[base..base + 3] {
+            let neighbor = *t as usize / 3;
+            if !seen[neighbor] {
+                seen[neighbor] = true;
+                queue.push(neighbor);
+            }
+        }
+    }
+    if queue.len() == count {
+        Ok(())
+    } else {
+        fail("G_MESH", "Disconnected surface components.")
+    }
+}
+
+/// Accepts only one closed, connected, outward surface that stays so in binary32.
+pub fn inspect(mesh: &Mesh) -> Result<Stats> {
+    let Mesh { positions, indices } = mesh;
+    let n = positions.len();
+    let faces = indices.len() / 3;
+    check_budget(n, indices.len().div_ceil(3))?;
+    if n < 4 || faces < 4 || indices.len() % 3 != 0 {
+        return fail("G_MESH", "Expected a closed surface with complete triangles.");
+    }
+    let (bounds, rounded) = read_positions(positions)?;
+    let mut source = Volume::new(positions[0]);
+    let mut preview = Volume::new(rounded[0]);
+    let mut first = vec![NONE; n];
+    let mut degree = vec![0u32; n];
+    let mut twin = vec![NONE; indices.len()];
+    let mut edges: Map<u64, u32> = Map::default();
+    edges.reserve(indices.len() / 2);
+    let mut unique: Set<u64> = Set::default();
+    unique.reserve(faces);
+    let wide = n as u64;
+    for (f, t) in indices.chunks_exact(3).enumerate() {
+        let base = 3 * f;
+        if t.iter().any(|v| *v as usize >= n) {
+            return fail("G_MESH", "Triangle index outside the vertex array.");
+        }
+        let (a, b, c) = (t[0], t[1], t[2]);
+        let (low, high) = (a.min(b).min(c), a.max(b).max(c));
+        let mid = a + b + c - low - high;
+        if mid == low || mid == high {
+            return fail("G_MESH", "Triangle repeats a vertex.");
+        }
+        if !unique.insert((u64::from(low) * wide + u64::from(mid)) * wide + u64::from(high)) {
+            return fail("G_MESH", "Duplicate triangle.");
+        }
+        let (a, b, c) = (a as usize, b as usize, c as usize);
+        let normal = source.face(positions[a], positions[b], positions[c], "G_MESH")?;
+        let narrow = preview.face(rounded[a], rounded[b], rounded[c], "G_PRECISION")?;
+        if !(crate::num::dot(normal, narrow) > 0.0) {
+            return fail("G_PRECISION", "A face changes orientation at binary32 precision.");
+        }
+        for e in base..base + 3 {
+            let (u, v) = (indices[e], indices[next_corner(e)]);
+            first[u as usize] = e as u32;
+            degree[u as usize] += 1;
+            match edges.entry(u64::from(u.min(v)) * wide + u64::from(u.max(v))) {
+                Entry::Vacant(slot) => {
+                    slot.insert(e as u32);
+                }
+                Entry::Occupied(slot) => {
+                    let other = *slot.get();
+                    if twin[other as usize] != NONE {
+                        return fail("G_MESH", "Edge has more than two incident faces.");
+                    }
+                    if indices[other as usize] == u {
+                        return fail("G_MESH", "Adjacent faces have inconsistent winding.");
+                    }
+                    twin[e] = other;
+                    twin[other as usize] = e as u32;
+                }
+            }
+        }
+    }
+    if edges.len() * 2 != indices.len() {
+        return fail("G_MESH", "Open boundary edge.");
+    }
+    check_links(&first, &degree, &twin)?;
+    check_connected(&twin)?;
+    source.outward("G_MESH")?;
+    preview.outward("G_PRECISION")?;
+    Ok(Stats { bounds, volume: source.sum / 6.0, edges: edges.len(), chi: n as i64 - edges.len() as i64 + faces as i64 })
+}

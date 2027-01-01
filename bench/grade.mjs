@@ -30,10 +30,10 @@ function errorText(e,file){
 
 async function geoRunner(file){
   const root=process.env.SOLIDTEXT_ROOT,load=p=>import(pathToFileURL(join(root,p)));
-  const {compile}=await load('compiler/compiler.mjs'),{build,frameAt,transformPoint}=await load('runtime/scene.mjs');
+  const {compile,build}=await load('lib/index.mjs'),{frameAt,transformPoint}=await load('renderer/scene.mjs');
   const source=await readFile(file,'utf8');
   const triangles=text=>{
-    const snapshot=build(compile(text));
+    const snapshot=build(text);
     return frameAt(snapshot,0).items.map(({part,model})=>({
       positions:part.mesh.positions.flatMap(p=>transformPoint(model,p)),indices:Array.from(part.mesh.indices)}));
   };

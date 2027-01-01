@@ -8,3 +8,7 @@ updates:
     directories: [/web, /site, /demo, /bench]
     schedule:
       interval: monthly
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule:
+      interval: monthly

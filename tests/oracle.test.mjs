@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { compile } from '../compiler/compiler.mjs';
-import { makeMesh, validateMesh } from '../geometry/kernel.mjs';
-import { build, pick, pose } from '../runtime/scene.mjs';
+import { compile } from '../reference/compiler/compiler.mjs';
+import { makeMesh, validateMesh } from '../reference/geometry/kernel.mjs';
+import { build, pick, pose } from '../reference/runtime/scene.mjs';
 
 const novum = `solidtext 0.2;
 // The compass 🧭 occupies two UTF-16 code units.

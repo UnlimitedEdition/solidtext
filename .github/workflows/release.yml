@@ -1,0 +1,37 @@
+# Builds native programs for a version tag such as v0.6.0 and attaches them to the release.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { os: macos-latest, target: aarch64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+        working-directory: rust
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          NAME: solidtext-${{ matrix.target }}.zip
+          PROGRAM: rust/target/${{ matrix.target }}/release/solidtext${{ matrix.os == 'windows-latest' && '.exe' || '' }}
+        run: |
+          mkdir pack && cp "$PROGRAM" LICENSE README.md pack/
+          (cd pack && 7z a -tzip "../$NAME" . > /dev/null)
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --draft --title "$TAG" --notes "See CHANGELOG.md." || true
+          gh release upload "$TAG" "$NAME"

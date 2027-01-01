@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {compile} from '../compiler/compiler.mjs';
-import {build,frameAt,transformPoint} from '../runtime/scene.mjs';
-import {motionBounds} from '../runtime/motion-bounds.mjs';
+import {compile} from '../reference/compiler/compiler.mjs';
+import {build,frameAt,transformPoint} from '../reference/runtime/scene.mjs';
+import {motionBounds} from '../renderer/motion-bounds.mjs';
 import {cameraFor} from '../renderer/view.mjs';
 const plan=x=>build(compile('solidtext 0.2; scene Verify { '+x+' }'));
 const near=(a,b,t=1e-5)=>assert.ok(Math.abs(a-b)<t,a+' expected '+b);

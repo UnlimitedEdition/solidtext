@@ -1,6 +1,6 @@
-import { cornerNormals } from '../geometry/normals.mjs';
-import { motionBounds } from '../runtime/motion-bounds.mjs';
-import { frameAt, multiply, pickFrame } from '../runtime/scene.mjs';
+import { cornerNormals } from './normals.mjs';
+import { motionBounds } from './motion-bounds.mjs';
+import { frameAt, multiply, pickFrame } from './scene.mjs';
 
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 

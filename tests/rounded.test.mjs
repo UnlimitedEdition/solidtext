@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createValidatedMesh, makeMesh } from '../geometry/kernel.mjs';
-import { build } from '../runtime/scene.mjs';
+import { createValidatedMesh, makeMesh } from '../reference/geometry/kernel.mjs';
+import { build } from '../reference/runtime/scene.mjs';
 
 function near(actual, expected, relative = 1e-11) {
   const tolerance = relative * Math.max(1, Math.abs(expected));

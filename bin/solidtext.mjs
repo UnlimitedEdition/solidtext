@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { check, partsCSV, toParts, toGLB, toSTL, renderPNG } from '../lib/index.mjs';
-import { checkSize, VIEWS } from '../lib/render-png.mjs';
+import { check, renderPNG, toCSV, toGLB, toSTL } from '../lib/index.mjs';
+
+const VIEWS = ['iso', 'front', 'side', 'top'];
 
 const HELP = `Solidtext: a small declarative 3D language.
 
@@ -110,7 +111,7 @@ function produce(command, file, options) {
   let make;
   if (command === 'parts') {
     if (output && extension !== 'csv') throw new Usage('parts writes .csv files.');
-    make = source => partsCSV(toParts(source, { params: overrides(options.set) }), { decimalComma: options.comma });
+    make = source => toCSV(source, { params: overrides(options.set), decimalComma: options.comma });
   } else if (command === 'build') {
     if (extension !== 'glb' && extension !== 'stl') throw new Usage('build writes .glb or .stl files.');
     const time = options.time === undefined ? 0 : Number(options.time);
@@ -122,7 +123,7 @@ function produce(command, file, options) {
     const size = /^(\d+)x(\d+)$/.exec(options.size ?? '900x600');
     if (!size) throw new Usage('--size expects WIDTHxHEIGHT, for example 900x600.');
     const width = Number(size[1]), height = Number(size[2]), view = options.view ?? 'iso';
-    try { checkSize(width, height); } catch (error) { throw new Usage(error.message); }
+    if ([width, height].some(n => n < 16 || n > 4096) || width * height > 8e6) throw new Usage('Image size must be 16 to 4096 per side and at most 8 megapixels.');
     if (!VIEWS.includes(view)) throw new Usage('--view expects ' + VIEWS.join(', ') + '.');
     make = source => renderPNG(source, { width, height, view, params: overrides(options.set) });
   }

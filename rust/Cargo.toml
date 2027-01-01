@@ -1,0 +1,40 @@
+[package]
+name = "solidtext"
+version = "0.6.0-alpha.2"
+edition = "2021"
+rust-version = "1.80"
+description = "A small text language for parametric 3D models: text in, closed solids out as GLB, STL, PNG and a parts list."
+authors = ["Milan Tošić <kontakt@toske.gradovi.rs>"]
+license = "MIT"
+readme = "README.md"
+exclude = ["tests/", "build-wasm.sh"]
+repository = "https://github.com/UnlimitedEdition/solidtext"
+homepage = "https://unlimitededition.github.io/solidtext/"
+keywords = ["3d", "cad", "parametric", "gltf", "stl"]
+categories = ["graphics", "rendering::data-formats", "command-line-utilities"]
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "solidtext"
+path = "src/main.rs"
+
+[dependencies]
+# One math library on every platform, so a model is the same file everywhere.
+libm = "0.2"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+# A negated comparison also refuses NaN, which is the point in the geometry.
+neg_cmp_op_on_partial_ord = "allow"

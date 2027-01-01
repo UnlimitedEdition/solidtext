@@ -4,18 +4,17 @@ Bug reports are the most useful contribution. Open an issue with the smallest `.
 
 ## Code
 
-- Node 22 or newer. The language, command line and library have no runtime dependencies, and should stay that way.
-- Run `npm test` before a pull request. Every fix needs a test that fails without it.
+- The core is Rust 1.80 or newer, in `rust/`: `cargo test` and `cargo clippy` there. It has two small dependencies and should not get more without a strong reason.
+- After a change in `rust/`, run `rust/build-wasm.sh`. It updates `lib/solidtext.wasm`, which Node and the editor use.
+- Run `npm test` (Node 22 or newer) before a pull request. Every fix needs a test that fails without it.
 - A change to the language needs: a reason from a real model, the new words reserved only in a new dialect, every older program unchanged, and an update of [docs/language.md](docs/language.md).
 - Error messages say where the mistake is and, when possible, give a repair in `hint`.
 
 | Folder | Content |
 |---|---|
-| `compiler/` | text to plan: syntax, kinds, limits, hints |
-| `runtime/` | plan to scene |
-| `geometry/`, `standard-library/` | closed meshes, holes, pipes, math |
-| `interchange/` | GLB export and parameter editing |
-| `lib/`, `bin/` | library and command line |
+| `rust/` | the core: language, geometry, files and the native program |
+| `lib/`, `bin/` | JavaScript library and command line on top of the core |
+| `reference/` | the older JavaScript version, used only to check the core |
 | `renderer/`, `web/` | WebGL view and the editor; build with `npm install && npm run build` in `web/` |
 | `site/` | the public site, made from `docs/`; build with `npm install && npm run build` in `web/` and then here |
 | `demo/` | side-by-side demo with Three.js |

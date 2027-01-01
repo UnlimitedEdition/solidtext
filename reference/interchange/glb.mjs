@@ -1,6 +1,6 @@
 // Solidtext static-pose GLB export. glTF 2.0, Y-up, metres, no external buffers.
 import { limitsFor, pose } from '../runtime/scene.mjs';
-import { cornerNormals } from '../geometry/normals.mjs';
+import { cornerNormals } from '../../renderer/normals.mjs';
 import { validateMesh } from '../geometry/kernel.mjs';
 const MAX=16*1024*1024, align=n=>Math.ceil(n/4)*4;
 const MAGIC=0x46546c67, JSON_CHUNK=0x4e4f534a, BIN_CHUNK=0x004e4942;

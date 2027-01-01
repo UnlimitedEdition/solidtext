@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { compile } from '../compiler/compiler.mjs';
-import { build, frameAt, pickFrame } from '../runtime/scene.mjs';
-import { exportGLB } from '../interchange/glb.mjs';
+import { compile } from '../reference/compiler/compiler.mjs';
+import { build, frameAt, pickFrame } from '../reference/runtime/scene.mjs';
+import { exportGLB } from '../reference/interchange/glb.mjs';
 import { renderPNG } from '../lib/index.mjs';
 
 const arena = readFileSync(new URL('../examples/arena-5000.solid', import.meta.url), 'utf8');

@@ -1,3 +1,5 @@
 * text=auto eol=lf
 web/dist/** linguist-generated
 *.solid linguist-language=JavaScript linguist-detectable=false
+*.wasm binary linguist-generated
+reference/** linguist-vendored

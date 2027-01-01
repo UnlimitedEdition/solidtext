@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { compile } from '../compiler/compiler.mjs';
-import { createValidatedMesh } from '../geometry/kernel.mjs';
-import { orient } from '../geometry/predicates.mjs';
-import { build } from '../runtime/scene.mjs';
-import { exportGLB } from '../interchange/glb.mjs';
+import { compile } from '../reference/compiler/compiler.mjs';
+import { createValidatedMesh } from '../reference/geometry/kernel.mjs';
+import { orient } from '../reference/geometry/predicates.mjs';
+import { build } from '../reference/runtime/scene.mjs';
+import { exportGLB } from '../reference/interchange/glb.mjs';
 
 const source = readFileSync(new URL('../examples/flange-s1.solid', import.meta.url), 'utf8');
 const flange = (...change) => build(compile(change.length ? source.replace(...change) : source)).parts[0];

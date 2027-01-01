@@ -1,6 +1,6 @@
 {
   "name": "solidtext",
-  "version": "0.6.0-alpha.1",
+  "version": "0.6.0-alpha.2",
   "description": "Solidtext: a small text language for 3D models. Text in, closed solids out as GLB, STL, PNG and a parts list.",
   "keywords": [
     "3d",
@@ -30,7 +30,9 @@
     "node": ">=22"
   },
   "exports": {
-    ".": "./lib/index.mjs"
+    ".": "./lib/index.mjs",
+    "./core": "./lib/core.mjs",
+    "./solidtext.wasm": "./lib/solidtext.wasm"
   },
   "bin": {
     "solidtext": "bin/solidtext.mjs"
@@ -38,15 +40,9 @@
   "files": [
     "bin/",
     "lib/",
-    "compiler/",
-    "geometry/",
-    "runtime/",
-    "standard-library/",
-    "interchange/glb.mjs",
-    "interchange/parameter-editor.mjs",
     "docs",
-    "README.md",
     "examples/",
+    "README.md",
     "llms.txt",
     "AGENTS.md"
   ],

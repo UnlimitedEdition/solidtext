@@ -14,7 +14,9 @@ const dir = mkdtempSync(join(tmpdir(), 'solidtext-cli-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 const out = name => join(dir, name);
 const write = (name, text) => { writeFileSync(out(name), text); return out(name); };
-const run = (args, input) => spawnSync(process.execPath, [join(root, 'bin/solidtext.mjs'), ...args], { input, encoding: 'utf8' });
+// The same tests run on the native program: SOLIDTEXT_BIN=rust/target/release/solidtext npm test
+const native = process.env.SOLIDTEXT_BIN;
+const run = (args, input) => spawnSync(native ?? process.execPath, [...(native ? [] : [join(root, 'bin/solidtext.mjs')]), ...args], { input, encoding: 'utf8' });
 const ok = (args, input) => { const r = run(args, input); assert.equal(r.status, 0, r.stderr); return r.stdout; };
 const fails = (status, args, pattern, input) => {
   const r = run(args, input);
@@ -91,7 +93,7 @@ test('check reports exact bounds, volume and parameters', () => {
 test('check failures give position, code and exit 1', () => {
   fails(1, ['check', bad], /bad\.solid:3:16 NAME Unknown or forward reference w\./);
   fails(1, ['check', '-'], /^<stdin>:1:1 SYNTAX /, 'nonsense');
-  fails(1, ['check', out('missing.solid')], /Cannot read .*ENOENT/);
+  fails(1, ['check', out('missing.solid')], /Cannot read .*missing\.solid/);
   const r = run(['check', bad, '--json']);
   assert.equal(r.status, 1);
   assert.equal(JSON.parse(r.stdout).errors[0].code, 'NAME');
@@ -172,7 +174,7 @@ test('render failures', () => {
 test('help, version and usage errors', () => {
   assert.match(ok(['help']), /Overlapping STL parts are not merged/);
   assert.match(ok(['--help']), /Usage:/);
-  assert.equal(ok(['--version']).trim(), '0.6.0-alpha.1');
+  assert.equal(ok(['--version']).trim(), '0.6.0-alpha.2');
   fails(2, [], /Missing command/);
   fails(2, ['explode', box], /Unknown command/);
   fails(2, ['check'], /exactly one source/);
@@ -192,9 +194,9 @@ test('package contains only the intended files', () => {
   const r = spawnSync('npm', ['pack', '--dry-run', '--json', '--offline'], { cwd: root, encoding: 'utf8', shell: process.platform === 'win32', env: { ...process.env, npm_config_cache: out('npm') } });
   assert.equal(r.status, 0, r.stderr);
   const files = JSON.parse(r.stdout)[0].files.map(f => f.path);
-  const allowed = /^(package\.json|README\.md|LICENSE|AGENTS\.md|llms\.txt|(bin|lib|compiler|geometry|runtime|standard-library)\/[\w-]+\.mjs|interchange\/(glb|parameter-editor)\.mjs|docs\/(language|guide|uputstvo|cli|api|errors|examples)\.md|docs\/learn\/[\w-]+\.md|docs\/images\/[\w-]+\.png|(docs\/)?examples\/[\w-]+\.solid)$/;
+  const allowed = /^(package\.json|README\.md|LICENSE|AGENTS\.md|llms\.txt|bin\/solidtext\.mjs|lib\/(index|core)\.mjs|lib\/solidtext\.wasm|docs\/(language|guide|uputstvo|cli|api|errors|examples)\.md|docs\/learn\/[\w-]+\.md|docs\/images\/[\w-]+\.png|(docs\/)?examples\/[\w-]+\.solid)$/;
   assert.deepEqual(files.filter(f => !allowed.test(f)), []);
-  for (const needed of ['bin/solidtext.mjs', 'lib/index.mjs', 'lib/render-png.mjs', 'lib/stl.mjs', 'compiler/compiler.mjs', 'standard-library/math.mjs', 'interchange/glb.mjs', 'docs/language.md']) {
+  for (const needed of ['bin/solidtext.mjs', 'lib/index.mjs', 'lib/core.mjs', 'lib/solidtext.wasm', 'docs/language.md']) {
     assert.ok(files.includes(needed), needed);
   }
 });

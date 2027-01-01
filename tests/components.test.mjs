@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {compile} from '../compiler/compiler.mjs';
-import {build,pose} from '../runtime/scene.mjs';
+import {compile} from '../reference/compiler/compiler.mjs';
+import {build,pose} from '../reference/runtime/scene.mjs';
 const scene=body=>'solidtext 0.3; scene Demo { '+body+' }';
 const testPlan=body=>compile(scene(body));
 const moduleDef='component cabinet(w,paint){part door=box(w,2mm,3mm) color paint;}';

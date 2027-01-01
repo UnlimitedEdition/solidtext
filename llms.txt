@@ -1,6 +1,6 @@
 # Solidtext
 
-> Solidtext is a small text language for parametric 3D models. A short program (`.solid`) becomes closed solids: GLB, STL, a PNG preview and a parts list. Runs on Node 22 with no dependencies. MIT license, alpha.
+> Solidtext is a small text language for parametric 3D models. A short program (`.solid`) becomes closed solids: GLB, STL, a PNG preview and a parts list. Written in Rust; runs as a native program, in Node and in the browser. MIT license, alpha.
 
 To write a model, read the language page; it is complete on its own. Then run `node bin/solidtext.mjs check file.solid --json` and repair from the reported line and hint.
 

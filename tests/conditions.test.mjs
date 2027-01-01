@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {compile} from '../compiler/compiler.mjs';
-import {patchParameters,affectedParts} from '../interchange/parameter-editor.mjs';
+import {compile} from '../reference/compiler/compiler.mjs';
+import {patchParameters,affectedParts} from '../reference/interchange/parameter-editor.mjs';
 
 const CUBE = 'part p = box(1mm,1mm,1mm) color #ffffff;';
 const src = (body, version = '0.5') => `solidtext ${version}; scene S { ${body} }`;

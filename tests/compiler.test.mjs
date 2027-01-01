@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compile } from "../compiler/compiler.mjs";
+import { compile } from "../reference/compiler/compiler.mjs";
 
 const source = body => "solidtext 0.2; scene Probe { " + body + " }";
 const sample = "part tile = box(1mm, 2mm, 3mm) color #abC098;";

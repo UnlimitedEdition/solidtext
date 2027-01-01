@@ -1,0 +1,137 @@
+//! A plan with its meshes: equal shapes are built once, and every part has a pose.
+use crate::compiler::{Part, Plan, Transform};
+use crate::error::{Error, Result};
+use crate::kernel;
+use crate::mesh::{Mesh, Stats};
+use crate::num::V3;
+use std::collections::HashMap;
+use std::f64::consts::PI;
+
+const VERTICES: usize = 160_000;
+const TRIANGLES: usize = 200_000;
+
+pub type Matrix = [f64; 16];
+
+#[derive(Debug)]
+pub struct Shape {
+    pub mesh: Mesh,
+    pub stats: Stats,
+}
+
+#[derive(Debug)]
+pub struct Scene {
+    pub plan: Plan,
+    /// Distinct shapes, and for each part the number of its shape.
+    pub shapes: Vec<Shape>,
+    pub shape_of: Vec<usize>,
+    pub vertices: usize,
+    pub triangles: usize,
+    pub bounds: [V3; 2],
+}
+
+pub fn multiply(a: &Matrix, b: &Matrix) -> Matrix {
+    std::array::from_fn(|n| {
+        let (i, j) = (n % 4, n - n % 4);
+        a[i] * b[j] + a[4 + i] * b[j + 1] + a[8 + i] * b[j + 2] + a[12 + i] * b[j + 3]
+    })
+}
+
+pub fn apply(m: &Matrix, [x, y, z]: V3) -> V3 {
+    std::array::from_fn(|i| m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i])
+}
+
+fn rigid(t: &Transform, time: f64) -> Matrix {
+    let [a, b, c]: V3 = std::array::from_fn(|i| ((t.rotate[i] + time * t.spin[i]) % 360.0) * (PI * 2.0) / 360.0);
+    let (u, v, s, h, f, g) = (libm::cos(a), libm::sin(a), libm::cos(b), libm::sin(b), libm::cos(c), libm::sin(c));
+    let [x, y, z] = t.at;
+    [f * s, g * s, -h, 0.0, f * h * v - g * u, g * h * v + f * u, s * v, 0.0, f * h * u + g * v, g * h * u - f * v, s * u, 0.0, x, y, z, 1.0]
+}
+
+pub fn check_time(time: f64) -> Result<()> {
+    if !time.is_finite() || time.abs() > 1e9 {
+        return Err(Error::new("K3_PLAN", "Time outside the supported range."));
+    }
+    Ok(())
+}
+
+/// Local coordinates to world, at a time in seconds.
+pub fn pose(part: &Part, time: f64) -> Matrix {
+    let mut steps = part.transforms.iter().map(|t| rigid(t, time));
+    let first = steps.next().unwrap_or_else(|| rigid(&Transform::default(), 0.0));
+    steps.fold(first, |m, next| multiply(&m, &next))
+}
+
+fn extents([low, high]: &[V3; 2], m: &Matrix) -> [V3; 2] {
+    let c = apply(m, std::array::from_fn(|i| (low[i] + high[i]) / 2.0));
+    let half: V3 = std::array::from_fn(|i| (high[i] - low[i]) / 2.0);
+    let r: V3 = std::array::from_fn(|i| m[i].abs() * half[0] + m[i + 4].abs() * half[1] + m[i + 8].abs() * half[2]);
+    [std::array::from_fn(|i| c[i] - r[i]), std::array::from_fn(|i| c[i] + r[i])]
+}
+
+fn signature(part: &Part) -> (String, Vec<u64>) {
+    let mut bits: Vec<u64> = part.args.iter().map(|v| (v + 0.0).to_bits()).collect();
+    if let Some(edge) = part.edge {
+        bits.push(u64::MAX);
+        bits.extend(edge.map(f64::to_bits));
+    }
+    if let Some(holes) = &part.holes {
+        bits.push(u64::MAX - 1);
+        bits.extend(holes.iter().flatten().map(|v| (v + 0.0).to_bits()));
+    }
+    (part.op.to_string(), bits)
+}
+
+pub fn build(plan: Plan) -> Result<Scene> {
+    let limit = if plan.large { 4_000_000 } else { TRIANGLES };
+    let mut known: HashMap<(String, Vec<u64>), usize> = HashMap::new();
+    let (mut shapes, mut shape_of): (Vec<Shape>, _) = (Vec::new(), Vec::with_capacity(plan.parts.len()));
+    let (mut vertices, mut triangles, mut distinct) = (0, 0, 0);
+    let (mut min, mut max) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for part in &plan.parts {
+        let problem = |code, message: &str| Err(Error::new(code, message).at(part.line, part.column));
+        if part.transforms.iter().any(|t| t.rotate.iter().chain(&t.spin).any(|a| a.abs() > 1e6)) {
+            return problem("K3_RANGE", "Transform exceeds the position or angle budget.");
+        }
+        let key = signature(part);
+        let index = match known.get(&key) {
+            Some(i) => *i,
+            None => {
+                if part.op.starts_with("asset") {
+                    return problem("K3_ASSET", "Imported meshes are not available here.");
+                }
+                let made = kernel::make(&part.op, &part.args, part.holes.as_deref(), part.edge);
+                let (mesh, stats) = made.map_err(|e| e.at(part.line, part.column))?;
+                vertices += mesh.positions.len();
+                distinct += mesh.indices.len() / 3;
+                if vertices > VERTICES || distinct > TRIANGLES {
+                    return problem("K3_LIMIT", "Distinct geometry budget exceeded.");
+                }
+                shapes.push(Shape { mesh, stats });
+                known.insert(key, shapes.len() - 1);
+                shapes.len() - 1
+            }
+        };
+        triangles += shapes[index].mesh.indices.len() / 3;
+        if triangles > limit {
+            return problem("K3_LIMIT", "Drawn triangle budget exceeded.");
+        }
+        let [low, high] = extents(&shapes[index].stats.bounds, &pose(part, 0.0));
+        for i in 0..3 {
+            min[i] = min[i].min(low[i]);
+            max[i] = max[i].max(high[i]);
+        }
+        shape_of.push(index);
+    }
+    Ok(Scene { plan, shapes, shape_of, vertices, triangles, bounds: [min, max] })
+}
+
+impl Scene {
+    /// Every part with its shape.
+    pub fn parts(&self) -> impl Iterator<Item = (&Part, &Shape)> {
+        self.plan.parts.iter().zip(self.shape_of.iter().map(|i| &self.shapes[*i]))
+    }
+    /// Sum over the parts, so overlapping material is counted more than once.
+    pub fn volume(&self) -> f64 {
+        self.parts().map(|(_, s)| s.stats.volume).fold(0.0, |a, b| a + b)
+    }
+}

@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path';
 import {gradeSubmission} from './grade.mjs';
 
 const root=resolve(process.env.SOLIDTEXT_ROOT||fileURLToPath(new URL('..',import.meta.url)));
-const {compile}=await import(pathToFileURL(join(root,'compiler/compiler.mjs')));
+const {compile}=await import(pathToFileURL(join(root,'lib/index.mjs')));
 let has05=true;
 try{compile('solidtext 0.5; scene S { part a = box(1mm,1mm,1mm) color #000000; }');}catch{has05=false;}
 

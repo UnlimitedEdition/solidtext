@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { check, partsCSV, toParts } from '../lib/index.mjs';
-import { makeMesh, validateMesh } from '../geometry/kernel.mjs';
-import { pipeMeasures } from '../geometry/pipe.mjs';
+import { check, toCSV, toParts } from '../lib/index.mjs';
+import { makeMesh, validateMesh } from '../reference/geometry/kernel.mjs';
+import { pipeMeasures } from '../reference/geometry/pipe.mjs';
 
 const near = (a, b, e) => assert.ok(Math.abs(a - b) <= e, a + ' vs ' + b);
 const scene = body => 'solidtext 0.6; scene S {' + body + '}';
@@ -36,8 +36,8 @@ test('the pipework list follows a parameter', () => {
 });
 
 test('CSV: quoting, both number styles, and the command line', () => {
-  const list = toParts(scene('part p = box(1.5mm, 10mm, 200mm) hole(0.2mm, 0mm, 0mm, 32) color #ffffff density(1000);'));
-  const [, plain] = partsCSV(list).split('\r\n'), [, comma] = partsCSV(list, { decimalComma: true }).split('\r\n');
+  const list = (scene('part p = box(1.5mm, 10mm, 200mm) hole(0.2mm, 0mm, 0mm, 32) color #ffffff density(1000);'));
+  const [, plain] = toCSV(list).split('\r\n'), [, comma] = toCSV(list, { decimalComma: true }).split('\r\n');
   assert.ok(plain.startsWith('p,1,box,"1.5 x 10 x 200, holes: 1 x D0.4",,3.00,1000,0.003'), plain);
   assert.ok(comma.startsWith('p;1;box;1,5 x 10 x 200, holes: 1 x D0,4;;3,00;1000;0,003'), comma);
   const r = spawnSync(process.execPath, ['bin/solidtext.mjs', 'parts', 'examples/pipework.solid', '--set', 'bolts=10'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });

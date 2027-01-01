@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0-alpha.2
+
+- The core is now written in Rust. It runs as a native program without Node, and as WebAssembly in Node and in the editor. Programs, results and error messages are the same: thousands of damaged programs are compared with the older version in every test run.
+- JavaScript: `partsCSV(rows)` is replaced by `toCSV(source)`, and there is a new function `patch(source, params)`.
+
 ## 0.6.0-alpha.1
 
 First public version.

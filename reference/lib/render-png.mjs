@@ -1,7 +1,7 @@
 // Software preview: orthographic camera, z-buffer, 2x supersampling, PNG output.
 import { deflateSync } from 'node:zlib';
 import { pose, transformPoint } from '../runtime/scene.mjs';
-import { cornerNormals } from '../geometry/normals.mjs';
+import { cornerNormals } from '../../renderer/normals.mjs';
 
 export const VIEWS = Object.freeze(['iso', 'front', 'side', 'top']);
 const BACKGROUND = [238, 241, 244];

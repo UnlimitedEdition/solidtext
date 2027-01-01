@@ -41,6 +41,7 @@
     "bin/",
     "lib/",
     "docs",
+    "!docs/agent-review.md",
     "examples/",
     "README.md",
     "llms.txt",

@@ -29,7 +29,7 @@ test('language page: every Wrong line fails, every Fix and sample works, every c
 });
 
 test('documentation links point to existing files and llms.txt stays short', () => {
-  const pages = ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/guide.md', 'docs/uputstvo.md', 'docs/language.md', 'docs/cli.md', 'docs/api.md', 'docs/errors.md', 'docs/examples.md', 'bench/README.md', ...readdirSync(new URL('../docs/learn/', import.meta.url)).map(f => 'docs/learn/' + f)];
+  const pages = ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/guide.md', 'docs/uputstvo.md', 'docs/language.md', 'docs/cli.md', 'docs/api.md', 'docs/errors.md', 'docs/examples.md', 'docs/architecture.md', 'bench/README.md', ...readdirSync(new URL('../docs/learn/', import.meta.url)).map(f => 'docs/learn/' + f)];
   for (const page of pages) for (const [, link] of read(page).matchAll(/\]\(([^)#]+)[^)]*\)/g)) {
     if (!/^https?:/.test(link)) assert.ok(existsSync(new URL(link, new URL('../' + page, import.meta.url))), page + ': ' + link);
   }

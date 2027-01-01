@@ -1,5 +1,10 @@
 # Changelog
 
+## Not released yet
+
+- Words from other tools now lead to the right word here: `cube` to `box`, `translate` to `at`, `color red` to `#ff0000`, inches to millimetres. Before, `cube` suggested `tube`.
+- For contributors: how the code works, good first tasks, and forms for issues.
+
 ## 0.6.0-alpha.2
 
 - The core is now written in Rust. It runs as a native program without Node, and as WebAssembly in Node and in the editor. Programs, results and error messages are the same: thousands of damaged programs are compared with the older version in every test run.

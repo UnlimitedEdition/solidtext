@@ -2,7 +2,24 @@
 
 Bug reports are the most useful contribution. Open an issue with the smallest `.solid` program that shows the problem, what you expected, and the output of `check --json`.
 
+You do not need to write Rust to help: a model you could not make, or a new example, is just as useful.
+
+## Good first tasks
+
+| Task | Where | You need |
+|---|---|---|
+| A new example: a bracket, a bench, a machine guard | `docs/examples/`, `docs/examples.md` | Solidtext only |
+| The quick guide in your language | copy `docs/guide.md` | Solidtext only |
+| Syntax colors for VS Code or another editor | a new folder, from the words in `reserved()` | JSON |
+| More repairs for words people bring from other tools, as `cube` and `translate` have now | `rust/src/hints.rs` | a little Rust |
+| An exporter for OBJ or 3MF | next to `rust/src/stl.rs` | Rust |
+
+Open an issue first if the task takes more than an evening, so that two people do not do the same.
+
 ## Code
+
+Start with [how the code works](docs/architecture.md): the path from text to file, and the steps for adding a shape.
+
 
 - The core is Rust 1.80 or newer, in `rust/`: `cargo test` and `cargo clippy` there. It has two small dependencies and should not get more without a strong reason.
 - After a change in `rust/`, run `rust/build-wasm.sh`. It updates `lib/solidtext.wasm`, which Node and the editor use.

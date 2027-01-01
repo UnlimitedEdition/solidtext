@@ -57,6 +57,7 @@ const glb = toGLB(source, { params: { width: '1600mm' } });
 | [Examples](docs/examples.md) | Complete programs to start from |
 | [Command line](docs/cli.md), [JavaScript API](docs/api.md) | Check, build, render, parts list |
 | [Errors](docs/errors.md) | Codes and repairs |
+| [How the code works](docs/architecture.md) | For people who want to change or extend Solidtext |
 
 ## Use with a language model
 
@@ -69,6 +70,10 @@ In a first small test a model that had never seen the language wrote 10 of 10 ha
 Alpha. The language can still change. Overlapping parts are not merged into one solid, there are no textures, and GLB files cannot be imported yet. This is not a replacement for CAD in certified engineering work. What comes next is in the [roadmap](ROADMAP.md).
 
 Questions and bugs: [issues](https://github.com/UnlimitedEdition/solidtext/issues) or kontakt@toske.gradovi.rs. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+## Help build it
+
+Solidtext is young, and the next steps are decided by real models. [Tell us what you could not make](https://github.com/UnlimitedEdition/solidtext/issues/new/choose), or take one of the [good first tasks](CONTRIBUTING.md#good-first-tasks); some need no Rust at all.
 
 ## License
 

@@ -1,0 +1,21 @@
+name: A model I could not make
+description: Tell us what you wanted to build. This decides what the language gets next.
+labels: [language]
+body:
+  - type: textarea
+    id: model
+    attributes:
+      label: What did you want to make?
+      description: A sketch, a photo or a few sentences with sizes.
+    validations:
+      required: true
+  - type: textarea
+    id: stopped
+    attributes:
+      label: Where did you get stuck?
+      description: Paste the program as far as you got, if you have one.
+  - type: dropdown
+    id: use
+    attributes:
+      label: What is it for?
+      options: [Website or product configurator, 3D printing, Workshop or fabrication, Game or animation, Made by an AI assistant, Something else]

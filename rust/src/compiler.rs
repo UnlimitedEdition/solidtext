@@ -254,7 +254,7 @@ fn lex(source: &str) -> Result<Vec<Token>> {
                 let plain = raw.len() - raw.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.').len();
                 let digits = if plain < digits.len() { &raw[..plain] } else { digits };
                 let Some((kind, scale)) = unit(&raw[digits.len()..]) else {
-                    return token.fail("NUMBER", "Invalid decimal literal or unit suffix.");
+                    return token.hinted("NUMBER", "Invalid decimal literal or unit suffix.", hints::foreign_unit(&raw[digits.len()..]));
                 };
                 let value = digits.parse::<f64>().unwrap_or(f64::INFINITY) * scale;
                 if !value.is_finite() || (value == 0.0 && digits.bytes().any(|b| (b'1'..=b'9').contains(&b))) {
@@ -773,7 +773,7 @@ impl Parser {
         let added = self.dialect >= 5 && SHAPES_05.contains(&name);
         if !added && !SHAPES.contains(&name) {
             let known = SHAPES.iter().chain(SHAPES_05.iter().filter(|_| self.dialect >= 5)).chain(["pipe"].iter().filter(|_| self.dialect >= 6));
-            return token.hinted("SHAPE", format!("Unknown operation {name}."), hints::nearest(name, known.copied()));
+            return token.hinted("SHAPE", format!("Unknown operation {name}."), hints::foreign_shape(name, known.clone().copied()).or_else(|| hints::nearest(name, known.copied())));
         }
         if let Some(kinds) = signature(name) {
             if count != kinds.len() {
@@ -955,7 +955,7 @@ impl Parser {
             let builtin = extended && MATH_05.contains(&&*name);
             let binding = self.find(scope, &name);
             if binding.is_none() && !math && !builtin {
-                let hint = hints::nearest(&name, self.visible(scope));
+                let hint = hints::color_name(&name).or_else(|| hints::nearest(&name, self.visible(scope)));
                 return token.hinted("NAME", format!("Unknown or forward reference {name}."), hint);
             }
             let role = binding.map(|b| self.bindings[b].role.clone());

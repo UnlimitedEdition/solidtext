@@ -19,6 +19,19 @@ test('language mistakes come with the repair', () => {
   assert.equal(hint('let a = zzzzqq;' + part('box(1mm,1mm,1mm)')), undefined);
 });
 
+test('words from other tools lead to the right word here', () => {
+  assert.match(hint(part('cube(1mm,1mm,1mm)')), /^Write box\(/);
+  assert.match(hint(part('ball(1mm,8)')), /^Write sphere\(/);
+  assert.equal(check('solidtext 0.4; scene S {' + part('ball(1mm,8)') + '}').errors[0].hint, undefined); // no sphere there
+  assert.match(hint(part('difference(1mm)')), /hole\(radius/);
+  assert.match(hint(part('box(1in,1mm,1mm)')), /25\.4mm/);
+  assert.match(hint(part('box(1mm,1mm,1mm)', 'color red')), /#ff0000/);
+  assert.match(hint(part('box(1mm,1mm,1mm)', 'color #ffffff position(1mm,1mm,1mm)')), /at\(x, y, z\)/);
+  assert.match(hint(part('box(1mm,1mm,1mm)', 'translate(1mm,1mm,1mm) color #ffffff')), /at\(x, y, z\)/);
+  // A name the program declares is still its own.
+  assert.ok(check('solidtext 0.5; scene S { let red = #ff0000; let cube = 1mm;' + part('box(cube,1mm,1mm)', 'color red') + '}').ok);
+});
+
 test('the radius in a hole hint really fits, and a clearly larger one does not', () => {
   const at = (r, x, z, more = '') => part('box(100mm,10mm,60mm) hole(' + r + 'mm,' + x + 'mm,' + z + 'mm,64)' + more);
   for (const [x, z, more] of [[44, 0, ''], [0, 25, ''], [-38.5, 21.25, ''], [0, 0, ' hole(5mm,14mm,0mm,64)']]) {

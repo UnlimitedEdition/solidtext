@@ -39,11 +39,67 @@ pub fn kind(expected: Kind, received: Kind) -> Option<&'static str> {
     })
 }
 
+/// Shapes as other tools call them. Checked before spelling: `cube` is a box, not a mistyped tube.
+pub fn foreign_shape<'a>(name: &str, mut known: impl Iterator<Item = &'a str>) -> Option<String> {
+    let ours = match name {
+        "cube" | "cuboid" | "block" | "rect" | "rectangle" => "box",
+        "ball" => "sphere",
+        "rod" | "disc" | "disk" | "circle" => "cylinder",
+        "ring" => "tube",
+        "polygon" | "prism" | "linear_extrude" => "extrude",
+        "revolve" | "rotate_extrude" => "lathe",
+        "union" | "difference" | "intersection" | "subtract" | "cut" => {
+            return Some("Solids cannot be cut or joined yet. For a round hole write hole(radius, x, z, segments) after the shape.".into())
+        }
+        _ => return None,
+    };
+    if known.any(|k| k == ours) { usage(ours) } else { None }
+}
+
+pub fn foreign_unit(suffix: &str) -> Option<&'static str> {
+    Some(match suffix {
+        "in" | "inch" | "inches" => "Lengths are in mm, cm or m. One inch is 25.4mm.",
+        "ft" | "feet" => "Lengths are in mm, cm or m. One foot is 304.8mm.",
+        "px" | "pt" => "Lengths are in mm, cm or m.",
+        "degrees" | "degree" => "Write degrees as deg, for example 90deg.",
+        _ => return None,
+    })
+}
+
+pub fn color_name(name: &str) -> Option<String> {
+    let code = match name {
+        "red" => "#ff0000",
+        "green" => "#008000",
+        "blue" => "#0000ff",
+        "white" => "#ffffff",
+        "black" => "#000000",
+        "gray" | "grey" => "#808080",
+        "yellow" => "#ffff00",
+        "orange" => "#ffa500",
+        "brown" => "#8b4513",
+        "silver" => "#c0c0c0",
+        _ => return None,
+    };
+    Some(format!("Colors have no names. Write {code} for {name}."))
+}
+
+fn foreign_clause(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "translate" | "position" | "pos" | "move" => "Write at(x, y, z), after color.",
+        "rotation" | "rot" => "Write rotate(x, y, z), after color and at.",
+        "colour" => "Write color, for example: color #c9ced2",
+        _ => return None,
+    })
+}
+
 const CLAUSES: [&str; 11] = ["hole", "holes", "chamfer", "fillet", "color", "material", "glow", "density", "at", "rotate", "spin"];
 const ORDER: &str = "Clauses come in this order: shape, holes or edge, color, material, glow, density, at, rotate, spin.";
 
 pub fn syntax(expected: &str, next: &Token, previous: Option<&Token>) -> Option<String> {
     let clause = CLAUSES.contains(&&*next.raw);
+    if let ("color" | ";", Some(hint)) = (expected, foreign_clause(&next.raw)) {
+        return Some(hint.into());
+    }
     match expected {
         "color" => Some(if clause { ORDER } else { "Every part needs a color, for example: color #c9ced2" }.into()),
         ";" if clause => Some(ORDER.into()),

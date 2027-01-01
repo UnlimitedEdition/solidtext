@@ -58,7 +58,7 @@ const glb = toGLB(source, { params: { width: '1600mm' } });
 | [Command line](docs/cli.md), [JavaScript API](docs/api.md) | Check, build, render, parts list |
 | [Errors](docs/errors.md) | Codes and repairs |
 | [How the code works](docs/architecture.md) | For people who want to change or extend Solidtext |
-| [Notes from two AI agents](docs/agent-review.md) | What was easy, what was hard, and what to improve first |
+| [Notes from four AI agents](docs/agent-review.md) | What was easy, what was hard, and what to improve first |
 
 ## Use with a language model
 

@@ -1,0 +1,56 @@
+{
+  "name": "solidtext",
+  "version": "0.6.0-alpha.1",
+  "description": "Solidtext: a small text language for 3D models. Text in, closed solids out as GLB, STL, PNG and a parts list.",
+  "keywords": [
+    "3d",
+    "cad",
+    "parametric",
+    "text-to-3d",
+    "declarative",
+    "language",
+    "dsl",
+    "glb",
+    "gltf",
+    "stl",
+    "3d-printing",
+    "configurator",
+    "llm"
+  ],
+  "license": "MIT",
+  "author": "Milan Tošić <kontakt@toske.gradovi.rs> (https://toske.gradovi.rs)",
+  "homepage": "https://github.com/UnlimitedEdition/solidtext#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UnlimitedEdition/solidtext.git"
+  },
+  "bugs": "https://github.com/UnlimitedEdition/solidtext/issues",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./lib/index.mjs"
+  },
+  "bin": {
+    "solidtext": "bin/solidtext.mjs"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "compiler/",
+    "geometry/",
+    "runtime/",
+    "standard-library/",
+    "interchange/glb.mjs",
+    "interchange/parameter-editor.mjs",
+    "docs",
+    "README.md",
+    "examples/",
+    "llms.txt",
+    "AGENTS.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

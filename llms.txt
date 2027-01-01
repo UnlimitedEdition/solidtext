@@ -1,0 +1,27 @@
+# Solidtext
+
+> Solidtext is a small text language for parametric 3D models. A short program (`.solid`) becomes closed solids: GLB, STL, a PNG preview and a parts list. Runs on Node 22 with no dependencies. MIT license, alpha.
+
+To write a model, read the language page; it is complete on its own. Then run `node bin/solidtext.mjs check file.solid --json` and repair from the reported line and hint.
+
+## Docs
+
+- [Language](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/language.md): every shape, clause, rule and limit, with ten common mistakes
+- [Errors](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/errors.md): error codes and the usual repair
+- [Command line](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/cli.md): check, build, render, parts, with JSON output
+- [JavaScript API](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/api.md): the same from code
+- [Guide](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/guide.md): six steps from a board to a pipe run
+
+## Examples
+
+- [Table](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/examples/table.solid): parameters and repeat
+- [Cabinet](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/examples/cabinet.solid): a condition that adds a door
+- [Flange](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/examples/flange.solid): holes on a circle
+- [Pipework](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/examples/pipework.solid): pipes, bends and weights
+- [All examples](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/examples.md): list with a description of each
+
+## Optional
+
+- [Guide in Serbian](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/docs/uputstvo.md)
+- [Benchmark results](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/bench/RESULTS.md): models written in Solidtext and in Three.js
+- [Changelog](https://raw.githubusercontent.com/UnlimitedEdition/solidtext/main/CHANGELOG.md)

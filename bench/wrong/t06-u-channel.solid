@@ -1,0 +1,7 @@
+solidtext 0.4;
+scene Model {
+  param length = 1000mm;
+  part web = box(length, 6mm, 120mm) color #999999 at(0mm, 3mm, 0mm);
+  part left = box(length, 60mm, 6mm) color #999999 at(0mm, 30mm, -57mm);
+  part right = box(length, 40mm, 6mm) color #999999 at(0mm, 20mm, 57mm);
+}

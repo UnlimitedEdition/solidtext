@@ -1,0 +1,12 @@
+solidtext 0.6;
+scene Truss {
+  param panels = 6;
+  part bottom = box(1000mm * panels, 80mm, 80mm) color #6b7280 at(500mm * panels, 40mm, 0mm);
+  part top = box(1000mm * panels, 80mm, 80mm) color #6b7280 at(500mm * panels, 1040mm, 0mm);
+  repeat post(j, panels + 1) {
+    part vert = box(60mm, 1000mm, 60mm) color #6b7280 at(1000mm * j, 540mm, 0mm);
+  }
+  repeat diag(p, panels) {
+    part brace = cylinder(25mm, 1000mm * sqrt(2), 32) color #b45309 at(1000mm * p + 500mm, 540mm, 0mm) rotate(0deg, 0deg, -45deg - 90deg * mod(p, 2));
+  }
+}

@@ -1,0 +1,16 @@
+solidtext 0.6;
+scene Desk {
+  param width = 1200mm;
+  part top = box(width, 40mm, 700mm) hole(30mm, width / 2 - 150mm, -250mm, 32) color #c19468 at(0mm, 720mm, 0mm);
+  part shelf = box(width - 80mm, 20mm, 600mm) color #c19468 at(0mm, 190mm, 0mm);
+  repeat sides(i, 2) {
+    repeat ends(j, 2) {
+      part leg = box(60mm, 700mm, 60mm) color #3b4750
+        at((i * 2 - 1) * (width / 2 - 70mm), 350mm, (j * 2 - 1) * 320mm);
+    }
+  }
+  if middle (width >= 1500mm) {
+    part midLegFront = box(60mm, 700mm, 60mm) color #3b4750 at(0mm, 350mm, 320mm);
+    part midLegBack = box(60mm, 700mm, 60mm) color #3b4750 at(0mm, 350mm, -320mm);
+  }
+}

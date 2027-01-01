@@ -1,0 +1,1 @@
+solidtext 0.6; scene A { param teeth = 24; part body = cylinder(100mm,20mm,128) hole(15mm,0mm,0mm,48) holes(i,6)(14mm,60mm*cos(i*60deg),60mm*sin(i*60deg),48) color #888888 at(0mm,10mm,0mm); repeat t(k,teeth){ group g rotate(0deg,k*360deg/teeth,0deg){ part tooth = box(17mm,20mm,8mm) color #888888 at(103.5mm,10mm,0mm); } } }

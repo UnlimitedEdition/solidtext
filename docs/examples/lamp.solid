@@ -1,0 +1,19 @@
+solidtext 0.5;
+// Floor lamp: round base, tall stem, spherical globe and a cone shade. Units: mm.
+// Y is up, floor at y = 0. The stem stands on the base; the globe sits on top of
+// the stem, and the shade sits on the globe. Each part touches the next at one face or point.
+scene FloorLamp {
+  param stemHeight = 1300mm;
+  param globeRadius = 90mm;
+  param shadeHeight = 260mm;
+  let baseRadius = 160mm;
+  let baseThickness = 30mm;
+  let stemRadius = 12mm;
+  let globeY = stemHeight + globeRadius;
+  let shadeY = globeY + globeRadius + shadeHeight / 2;
+
+  part base = cylinder(baseRadius, baseThickness, 64) color #3a3f44 at(0mm, baseThickness / 2, 0mm);
+  part stem = cylinder(stemRadius, stemHeight - baseThickness, 24) color #c9b27c at(0mm, baseThickness + (stemHeight - baseThickness) / 2, 0mm);
+  part globe = sphere(globeRadius, 32) color #f4efe0 at(0mm, globeY, 0mm);
+  part shade = cone(220mm, 70mm, shadeHeight, 48) color #e8d9b5 at(0mm, shadeY, 0mm);
+}

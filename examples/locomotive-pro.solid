@@ -1,0 +1,174 @@
+solidtext 0.2;
+scene Pacific {
+  // Original procedural display model. Dimensions are illustrative, not workshop drawings.
+  param driverRadius = 650mm;
+  param driverWidth = 190mm;
+  param spokes = 12;
+  param boilerRadius = 660mm;
+  param rivets = 24;
+  fn angle(i,n) = i * 360deg / n;
+
+  // Underframe and footplates
+  part backbone = box(1500mm,260mm,5700mm) color #222a2b at(0mm,1050mm,-100mm);
+  part footplate = box(2120mm,90mm,5700mm) color #343d3d at(0mm,1190mm,-100mm);
+  part frontBeam = box(2220mm,320mm,220mm) color #a52f2b at(0mm,840mm,2990mm);
+  part rearBeam = box(2150mm,260mm,200mm) color #922c29 at(0mm,850mm,-2990mm);
+  part frontCoupler = box(290mm,190mm,420mm) color #374140 at(0mm,850mm,3230mm);
+  part rearCoupler = box(270mm,180mm,350mm) color #374140 at(0mm,850mm,-3200mm);
+
+  // Boiler axis runs along Z. The rings are separately generated.
+  part boiler = cylinder(boilerRadius,3550mm,96) color #205b43
+    at(0mm,2020mm,520mm) rotate(90deg,0deg,0deg);
+  part smokeBox = cylinder(boilerRadius + 20mm,680mm,96) color #222a2b
+    at(0mm,2020mm,2635mm) rotate(90deg,0deg,0deg);
+  part fireBox = box(1340mm,1250mm,700mm) color #244d3c at(0mm,1850mm,-1540mm);
+  repeat bands(i, 4) {
+    part band = tube(boilerRadius + 16mm,boilerRadius - 2mm,66mm,96)
+      color #c5a364 at(0mm,2020mm,-810mm + i * 950mm) rotate(90deg,0deg,0deg);
+  }
+  part frontFlange = tube(boilerRadius + 40mm,boilerRadius - 22mm,80mm,96)
+    color #6c7a77 at(0mm,2020mm,3000mm) rotate(90deg,0deg,0deg);
+  part boilerDoor = cylinder(boilerRadius - 30mm,110mm,96) color #2d3837
+    at(0mm,2020mm,3055mm) rotate(90deg,0deg,0deg);
+  part doorBoss = cylinder(195mm,80mm,48) color #485451 at(0mm,2020mm,3140mm) rotate(90deg,0deg,0deg);
+  part centralLock = cylinder(55mm,90mm,24) color #bd995c at(0mm,2020mm,3215mm) rotate(90deg,0deg,0deg);
+  repeat doorRivets(i,rivets) {
+    group around at(0mm,2020mm,3115mm) rotate(0deg,0deg,angle(i,rivets)) {
+      part rivet = cylinder(24mm,35mm,12) color #a5adaa
+        at(0mm,boilerRadius - 68mm,0mm) rotate(90deg,0deg,0deg);
+    }
+  }
+  repeat lockArms(i,4) {
+    group arm at(0mm,2020mm,3190mm) rotate(0deg,0deg,angle(i,4)) {
+      part handle = box(42mm,185mm,40mm) color #bc995e at(0mm,90mm,0mm);
+    }
+  }
+  part chimney = lathe(64, 165mm,0mm, 195mm,90mm, 170mm,175mm,
+    155mm,520mm, 255mm,630mm, 255mm,715mm)
+    color #252f2f at(0mm,2690mm,2550mm);
+  part chimneyLip = tube(270mm,170mm,64mm,64) color #48514f at(0mm,3420mm,2550mm);
+  part steamDome = lathe(64, 260mm,0mm, 273mm,75mm, 230mm,260mm,
+    160mm,360mm, 75mm,390mm) color #c6a15a at(0mm,2660mm,700mm);
+  part sandDome = lathe(48, 210mm,0mm, 224mm,85mm, 185mm,270mm,
+    110mm,300mm) color #205b43 at(0mm,2660mm,-500mm);
+  repeat safety(i,2) {
+    part valve = lathe(32, 52mm,0mm, 75mm,40mm, 55mm,105mm, 42mm,150mm)
+      color #cda95f at((i*2-1)*125mm,2670mm,-1040mm);
+  }
+
+  // Cab: separate posts, lower cladding, recessed windows, roof and door.
+  part cabinFloor = box(1980mm,90mm,1500mm) color #323e3d at(0mm,1220mm,-2290mm);
+  part cabinFront = box(1900mm,1700mm,140mm) color #245740 at(0mm,2090mm,-1580mm);
+  part cabinBackLower = box(1900mm,700mm,120mm) color #20513d at(0mm,1605mm,-3030mm);
+  part cabinRearHeader = box(1900mm,185mm,120mm) color #20513d at(0mm,2830mm,-3030mm);
+  part cabinRearDoor = box(600mm,1100mm,95mm) color #354b43 at(0mm,2200mm,-2980mm);
+  part cabinRoof = box(2190mm,95mm,1660mm) color #232d2d at(0mm,2990mm,-2300mm);
+  part roofRaised = box(1750mm,110mm,1660mm) color #293432 at(0mm,3080mm,-2300mm);
+  part roofVent = box(440mm,120mm,490mm) color #45514d at(0mm,3190mm,-2250mm);
+  repeat sides(i,2) {
+    let sign = i*2-1;
+    let sideX = sign*960mm;
+    let outerX = sign*1100mm;
+    let wheelX = sign*860mm;
+    let faceX = sign*1000mm;
+
+    part cabinPanel = box(120mm,650mm,1430mm) color #205b43 at(sideX,1580mm,-2300mm);
+    part cabHeader = box(120mm,185mm,1430mm) color #205b43 at(sideX,2840mm,-2300mm);
+    repeat posts(j,3) {
+      part cabPost = box(120mm,1050mm,110mm) color #225d45
+        at(sideX,2260mm,-2910mm + j*610mm);
+    }
+    repeat windows(j,2) {
+      part glazing = box(45mm,770mm,480mm) color #354d59
+        at(sign*935mm,2300mm,-2605mm+j*610mm);
+      repeat rails(k,2) {
+        part trim = box(48mm,36mm,490mm) color #d0ae6a
+          at(sign*985mm,2300mm+(k*2-1)*405mm,-2605mm+j*610mm);
+      }
+    }
+    part cabStripe = box(26mm,50mm,1300mm) color #bfa064 at(sign*1030mm,1830mm,-2300mm);
+    part cabHandle = cylinder(24mm,430mm,16) color #c6aa6b at(sign*1030mm,1670mm,-2850mm);
+    part roofLip = box(95mm,75mm,1650mm) color #171f20 at(sign*1060mm,2980mm,-2300mm);
+    repeat stairs(j,3) {
+      part step = box(280mm,48mm,360mm) color #4f5c57 at(sign*(1100mm+j*55mm),1030mm-j*205mm,-2770mm);
+    }
+    part stairSupport = box(65mm,620mm,85mm) color #303a38 at(sign*1170mm,800mm,-2920mm);
+
+    // Long handrails and pipe runs.
+    part walkway = box(350mm,55mm,3850mm) color #363e3b at(sign*895mm,1230mm,470mm);
+    part walkwayEdge = box(30mm,65mm,3850mm) color #c6a362 at(sign*1070mm,1270mm,470mm);
+    part handrail = cylinder(23mm,3350mm,24) color #b9ad87
+      at(sign*(boilerRadius+60mm),2220mm,540mm) rotate(90deg,0deg,0deg);
+    repeat handrailPosts(j,6) {
+      part peg = cylinder(19mm,125mm,16) color #c4b389
+        at(sign*(boilerRadius+22mm),2220mm,-860mm+j*560mm) rotate(0deg,0deg,90deg);
+    }
+    part steamPipe = cylinder(90mm,1250mm,40) color #3b4c46
+      at(sign*790mm,1510mm,1810mm) rotate(90deg,0deg,0deg);
+    part pipeRise = cylinder(90mm,430mm,40) color #3b4c46 at(sign*790mm,1725mm,2430mm);
+    part pipeJoint = cylinder(118mm,110mm,40) color #65716a
+      at(sign*790mm,1510mm,1280mm) rotate(90deg,0deg,0deg);
+    part feedLine = cylinder(35mm,2460mm,24) color #b59155
+      at(sign*741mm,1810mm,-100mm) rotate(90deg,0deg,0deg);
+    part feedValve = cylinder(95mm,125mm,32) color #b59155 at(sign*741mm,1810mm,-1330mm);
+
+    // Six spoked driving wheels; spokes generated independently, no pre-existing mesh.
+    repeat drivers(j,3) {
+      let z = -1520mm + j*1370mm;
+      group wheel at(wheelX,driverRadius,z) {
+        part tyre = tube(driverRadius,driverRadius - 82mm,driverWidth,96)
+          color #24292a rotate(0deg,0deg,90deg);
+        part flange = tube(driverRadius + 22mm,driverRadius - 70mm,38mm,96)
+          color #4c5654 at(-sign*82mm,0mm,0mm) rotate(0deg,0deg,90deg);
+        part rim = tube(driverRadius - 82mm,driverRadius - 117mm,105mm,96)
+          color #943328 rotate(0deg,0deg,90deg);
+        part centerHub = cylinder(162mm,200mm,48) color #9c392a rotate(0deg,0deg,90deg);
+        part axleCap = cylinder(106mm,65mm,48) color #79827c
+          at(sign*120mm,0mm,0mm) rotate(0deg,0deg,90deg);
+        repeat spokeset(k,spokes) {
+          group spokeAxis rotate(angle(k,spokes),0deg,0deg) {
+            part spoke = box(100mm,driverRadius - 234mm,74mm)
+              color #a63b2e at(0mm,(driverRadius+60mm)/2,0mm);
+          }
+        }
+        part crankPin = cylinder(79mm,86mm,32) color #d3b277
+          at(sign*143mm,170mm,110mm) rotate(0deg,0deg,90deg);
+      }
+    }
+    part link = box(92mm,116mm,2780mm) color #8b9690
+      at(faceX,driverRadius+170mm,-150mm);
+    part linkEnd = box(96mm,108mm,1140mm) color #aab3aa
+      at(faceX,driverRadius+170mm,1820mm);
+    part piston = cylinder(145mm,1020mm,56) color #4c5753
+      at(sign*910mm,driverRadius+170mm,2260mm) rotate(90deg,0deg,0deg);
+    part pistonCap = cylinder(180mm,115mm,48) color #303936
+      at(sign*910mm,driverRadius+170mm,2800mm) rotate(90deg,0deg,0deg);
+
+    // Leading axle, buffers, and front lighting.
+    part pilotTyre = tube(360mm,270mm,160mm,64) color #24292a
+      at(wheelX,360mm,2420mm) rotate(0deg,0deg,90deg);
+    part pilotCore = cylinder(290mm,110mm,64) color #5a5f58
+      at(wheelX,360mm,2420mm) rotate(0deg,0deg,90deg);
+    part buffer = cylinder(130mm,260mm,48) color #565e58
+      at(sign*780mm,850mm,3160mm) rotate(90deg,0deg,0deg);
+    part bufferFace = cylinder(230mm,90mm,64) color #252c29
+      at(sign*780mm,850mm,3310mm) rotate(90deg,0deg,0deg);
+    part lampBody = cylinder(120mm,170mm,48) color #cda769
+      at(sign*500mm,1440mm,3030mm) rotate(90deg,0deg,0deg);
+    part lampLens = cylinder(91mm,20mm,48) color #f6df9f
+      at(sign*500mm,1440mm,3130mm) rotate(90deg,0deg,0deg);
+
+    // Rails have separate head, web and foot.
+    part railHead = box(88mm,55mm,8800mm) color #8e9c97 at(wheelX,-27.5mm,0mm);
+    part railWeb = box(32mm,80mm,8800mm) color #626c67 at(wheelX,-95mm,0mm);
+    part railFoot = box(136mm,40mm,8800mm) color #59645e at(wheelX,-155mm,0mm);
+  }
+  repeat ties(i,23) {
+    let z = (i - 11)*380mm;
+    part sleeper = box(2620mm,120mm,190mm) color #67503b at(0mm,-235mm,z);
+    repeat chairs(j,2) {
+      part chair = box(200mm,35mm,170mm) color #3e4945 at((j*2-1)*860mm,-175mm,z);
+    }
+  }
+  part trackBed = box(3050mm,160mm,9000mm) color #384340 at(0mm,-375mm,0mm);
+}

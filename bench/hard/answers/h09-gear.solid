@@ -1,0 +1,8 @@
+solidtext 0.6;
+scene SpurGear {
+  param teeth = 24;
+  part body = cylinder(100mm, 20mm, 96) holes(i, 7)(if(i == 0, 15mm, 14mm), if(i == 0, 0mm, 60mm * cos(60deg * (i - 1))), if(i == 0, 0mm, 60mm * sin(60deg * (i - 1))), 32) color #b8860b at(0mm, 10mm, 0mm);
+  repeat tooth(i, teeth) {
+    part tip = box(17mm, 20mm, 8mm) color #b8860b at(103.5mm * cos(360deg * i / teeth), 10mm, -103.5mm * sin(360deg * i / teeth)) rotate(0deg, 360deg * i / teeth, 0deg);
+  }
+}

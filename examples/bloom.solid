@@ -1,0 +1,37 @@
+solidtext 0.2;
+scene Selene {
+  // A stack of orbiting polygonal petals
+  param petals = 19;
+  param waist = 32mm;
+  param curl = 66deg;
+  param height = 108mm;
+
+  fn phase(i) = i * 360deg / petals;
+  fn wave(t) = 0.81 + 0.17 * sin(3 * t);
+
+  part foot = lathe(72, 41mm,-7mm, 45mm,-4mm,
+    45mm,0mm, 30mm,5mm)
+    color #263f53;
+  part inlay = tube(42mm, 36mm, 1mm, 72)
+    color #edac55 at(0mm, 1.3mm, 0mm);
+
+  group crown spin(0deg, 9deg, 0deg) {
+    part core = loft(7, height, 17mm, 8mm, curl, 24)
+      color #e4a147 at(0mm, height / 2, 0mm);
+    repeat ribs(i, petals) {
+      let a = phase(i);
+      let h = height * wave(a);
+      let tilt = -11deg - 7deg * cos(2 * a);
+      group orbit rotate(0deg, a, 0deg) {
+        group lean at(waist, 3mm, 0mm)
+          rotate(12deg, 0deg, tilt) {
+          part ribbon = loft(5, h, 4mm, 9mm, curl, 18)
+            color #198f96 at(0mm, h / 2, 0mm);
+          part gem = loft(5, 14mm, 9mm, 1mm, 0deg, 2)
+            color #7dd9cc at(0mm, h + 7mm, 0mm)
+            rotate(0deg, curl, 0deg);
+        }
+      }
+    }
+  }
+}

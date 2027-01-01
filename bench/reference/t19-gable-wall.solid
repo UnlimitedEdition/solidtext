@@ -1,0 +1,8 @@
+solidtext 0.4;
+scene Model {
+  param rise = 800mm;
+  part wall = extrude(100mm,
+      -1500mm, 0mm, -450mm, 0mm, -450mm, 1800mm, 450mm, 1800mm, 450mm, 0mm,
+      1500mm, 0mm, 1500mm, 2000mm, 0mm, 2000mm + rise, -1500mm, 2000mm)
+    color #ccbbaa rotate(-90deg, 0deg, 0deg);
+}

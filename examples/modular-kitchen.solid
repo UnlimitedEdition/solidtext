@@ -1,0 +1,30 @@
+solidtext 0.3;
+scene ModularKitchen {
+  param count = 5;
+  param width = 720mm;
+  param counterHeight = 940mm;
+  component handle(length) {
+    part grip = cylinder(12mm,length,24) color #d1ae68 rotate(0deg,0deg,90deg);
+    repeat feet(j,2) {
+      part mount = cylinder(8mm,24mm,16) color #d1ae68
+        at((j*2-1)*(length/2-12mm),0mm,-13mm) rotate(90deg,0deg,0deg);
+    }
+  }
+  component cabinet(w,h,d,finish) {
+    part carcass = box(w-8mm,h,d) color #455448 at(0mm,h/2+90mm,0mm);
+    part toeKick = box(w-38mm,90mm,d-70mm) color #343e36 at(0mm,45mm,0mm);
+    part door = box(w-22mm,h-18mm,28mm) color finish at(0mm,h/2+90mm,d/2+14mm);
+    instance pull = handle(190mm) at(0mm,h-25mm,d/2+45mm);
+    part worktop = box(w,65mm,d+70mm) color #eee6d8 at(0mm,h+122.5mm,20mm);
+  }
+  part floor = box(count*width+1900mm,100mm,3400mm) color #b6a087 at(500mm,-50mm,0mm);
+  part wall = box(count*width+1900mm,2550mm,100mm) color #e5ded1 at(500mm,1275mm,-1650mm);
+  repeat modules(i,count) {
+    instance unit = cabinet(width,counterHeight-155mm,650mm,#748a73)
+      at((i-(count-1)/2)*width,0mm,-1250mm);
+  }
+  instance alternate = cabinet(1150mm,780mm,750mm,#b48962)
+    at(0mm,0mm,550mm) rotate(0deg,180deg,0deg);
+  instance tall = cabinet(780mm,1450mm,620mm,#8b9b94)
+    at(count*width/2+480mm,0mm,-1250mm);
+}

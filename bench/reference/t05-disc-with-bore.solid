@@ -1,0 +1,5 @@
+solidtext 0.4;
+scene Model {
+  param diameter = 160mm;
+  part disc = cylinder(diameter / 2, 12mm, 64) hole(30mm, 0mm, 0mm, 64) color #999999 at(0mm, 6mm, 0mm);
+}

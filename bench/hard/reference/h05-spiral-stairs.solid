@@ -1,0 +1,1 @@
+solidtext 0.6; scene A { param steps = 16; part col = cylinder(80mm,180mm*steps+900mm,64) color #444444 at(0mm,90mm*steps+450mm,0mm); repeat s(k,steps){ group t rotate(0deg,22.5deg*k,0deg) { part tread = box(900mm,40mm,260mm) color #b08d5b at(450mm,180mm*(k+1)-20mm,0mm); } } }

@@ -1,0 +1,17 @@
+solidtext 0.4;
+// Solid stepped stair: each step is a block whose top is one riser above the
+// previous one, and a landing block closes the top. Units: mm. Floor at y = 0.
+// Each block starts where the previous one ends, so blocks share faces only.
+scene Stairs {
+  param steps = 14;
+  param rise = 175mm;
+  param run = 270mm;
+  param width = 1000mm;
+  let landing = 900mm;
+  let total = steps * rise;
+
+  repeat step(i, steps) {
+    part block = box(width, (i + 1) * rise, run) color #b9a58a at(0mm, (i + 1) * rise / 2, i * run + run / 2);
+  }
+  part topLanding = box(width, total, landing) color #a8937a at(0mm, total / 2, steps * run + landing / 2);
+}

@@ -1,0 +1,51 @@
+solidtext 0.6;
+// 10 sectors, 20 rows, 25 seats in a row: 5,000 stable seats.
+scene Arena {
+  param rows = 20;
+  param seats = 25;
+  param roof = true;
+  let sectors = 10;
+  let first = 30m;
+  let rowDepth = 900mm;
+  let rowRise = 350mm;
+  let outer = first + rows * rowDepth;
+
+  part ground = cylinder(outer + 6m, 200mm, 160) color #3a4650 at(0mm, -100mm, 0mm);
+  part pitch = box(28m, 60mm, 15m) color #c98d4e material(0, 0.35) at(0mm, 30mm, 0mm);
+  part line = tube(1.8m, 1.72m, 20mm, 64) color #ffffff at(0mm, 68mm, 0mm);
+  part border = tube(first - 2m, first - 2.3m, 1m, 160) color #1d5fa8 glow(0.75) at(0mm, 500mm, 0mm);
+
+  repeat terrace(r, rows) {
+    part step = tube(first + (r + 0.5) * rowDepth, first + (r - 0.5) * rowDepth, (r + 1) * rowRise, 160) color #77838b
+      at(0mm, (r + 1) * rowRise / 2 - rowRise, 0mm);
+  }
+
+  component seat(finish) {
+    part base = box(450mm, 60mm, 480mm) color finish at(0mm, 400mm, 0mm);
+    part back = box(450mm, 420mm, 50mm) color finish at(0mm, 620mm, -220mm);
+  }
+  repeat sector(s, sectors) {
+    repeat row(r2, rows) {
+      repeat place(p, seats) {
+        let angle = s * 360deg / sectors + 2deg + 32deg * (p + 0.5) / seats;
+        instance chair = seat(if(mod(s, 2) == 0, #c8322f, #e9ecee))
+          at((first + r2 * rowDepth) * cos(angle), r2 * rowRise, (first + r2 * rowDepth) * sin(angle))
+          rotate(0deg, -90deg - angle, 0deg);
+      }
+    }
+  }
+
+  part cubeScreen = box(6m, 3.4m, 6m) chamfer(200mm) color #0e1418 at(0mm, 13m, 0mm);
+  repeat faces(f, 4) {
+    group turn rotate(0deg, f * 90deg, 0deg) {
+      part display = box(5.2m, 2.6m, 40mm) color #4fb6e8 glow(0.9) at(0mm, 13m, 3.02m);
+    }
+  }
+  if cover (roof) {
+    repeat posts(k, 20) {
+      part post = cylinder(220mm, 16m, 20) color #d9dee1 material(0.9, 0.35)
+        at((outer + 2m) * cos(k * 18deg), 8m, (outer + 2m) * sin(k * 18deg));
+    }
+    part canopy = tube(outer + 3m, first + 4m, 250mm, 160) color #bfe3ee material(0, 0.08, 0.28) at(0mm, 16.1m, 0mm);
+  }
+}

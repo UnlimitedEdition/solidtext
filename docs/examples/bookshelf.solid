@@ -1,0 +1,19 @@
+solidtext 0.4;
+// Open bookshelf: two sides, a back panel and evenly spaced boards. Units: mm.
+// Boards span between the sides and sit on the bottom board or the floor.
+scene Bookshelf {
+  param width = 800mm;
+  param height = 1800mm;
+  param depth = 300mm;
+  param panel = 18mm;
+  param boards = 5;
+  let back = 8mm;
+  let gap = (height - panel) / (boards - 1);
+
+  part sideLeft = box(panel, height, depth - back) color #b08a5e at(-(width / 2 - panel / 2), height / 2, back / 2);
+  part sideRight = box(panel, height, depth - back) color #b08a5e at(width / 2 - panel / 2, height / 2, back / 2);
+  part backPanel = box(width, height, back) color #d8c3a0 at(0mm, height / 2, -depth / 2 + back / 2);
+  repeat board(i, boards) {
+    part shelf = box(width - 2 * panel, panel, depth - back) color #b08a5e at(0mm, panel / 2 + i * gap, back / 2);
+  }
+}

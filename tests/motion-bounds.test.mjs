@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {compile} from '../compiler/compiler.mjs';
+import {build,frameAt,transformPoint} from '../runtime/scene.mjs';
+import {motionBounds} from '../runtime/motion-bounds.mjs';
+import {cameraFor} from '../renderer/view.mjs';
+const plan=x=>build(compile('solidtext 0.2; scene Verify { '+x+' }'));
+const near=(a,b,t=1e-5)=>assert.ok(Math.abs(a-b)<t,a+' expected '+b);
+const orbit=plan('group joint spin(0deg,90deg,0deg){ part marker = box(10mm,10mm,10mm) color #ffaa33 at(100mm,0mm,0mm); }');
+const nested=plan('part fixed = box(22mm,4mm,22mm) color #888888 at(-70mm,0mm,0mm); group root at(25mm,10mm,0mm) rotate(10deg,20deg,30deg) spin(20deg,70deg,-18deg) { group child at(50mm,-8mm,10mm) rotate(22deg,12deg,37deg) spin(0deg,0deg,63deg) { part marker = box(12mm,5mm,9mm) color #ffaa33 at(180mm,30mm,12mm) rotate(8deg,11deg,5deg); } }');
+test('static bounds are unchanged exactly',()=>{const s=plan('part p = box(20mm,30mm,40mm) color #aabbcc at(80mm,0mm,-20mm);');assert.deepEqual(motionBounds(s),s.bounds)});
+test('off-center Y spin has exact conservative axis range and stays stable',()=>{const b=motionBounds(orbit);const r=Math.hypot(105,5);near(b[0][0],-r);near(b[1][0],r);near(b[0][2],-r);near(b[1][2],r);near(b[0][1],-5);near(b[1][1],5);assert.strictEqual(motionBounds(orbit),b);assert.equal(orbit.bounds[0][0],95)});
+test('nested mixed-axis spinning frames are contained over positive and negative times',()=>{const b=motionBounds(nested);let checked=0;for(let t=-12;t<=12;t+=.0625)for(const {part,model} of frameAt(nested,t).items)for(const v of part.mesh.positions){const p=transformPoint(model,v);for(let i=0;i<3;i++)assert.ok(p[i]>=b[0][i]-1e-6&&p[i]<=b[1][i]+1e-6);checked++}assert.ok(checked>=6000)});
+test('default camera projections contain legal envelope corners at multiple angles and aspects',()=>{const b=motionBounds(nested);for(const aspect of [.46,1,2.4])for(const yaw of [0,.6,1.7,3.2,5.5])for(const elevation of [-1.4,0,.7,1.57]){const cam=cameraFor(b,aspect,yaw,elevation,1);for(let i=0;i<8;i++){const p=[0,1,2].map(k=>i&(1<<k)?b[1][k]:b[0][k]);const q=transformPoint(cam.m,p);assert.ok(q.every(v=>Math.abs(v)<1));}}});
+test('explicit user zoom remains honored and bounds do not change',()=>{const b=motionBounds(orbit),a=cameraFor(b,1,.7,.35,1),z=cameraFor(b,1,.7,.35,2);near(a.w/z.w,2);near(a.h/z.h,2);assert.strictEqual(motionBounds(orbit),b)});

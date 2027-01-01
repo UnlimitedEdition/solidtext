@@ -1,0 +1,11 @@
+solidtext 0.6;
+scene Grandstand {
+  param rows = 20;
+  repeat row(r, rows) {
+    part step = box(25000mm, 400mm * (r + 1), 800mm) color #7a7f86 at(0mm, 200mm * (r + 1), -400mm - 800mm * r);
+    repeat seat(s, 50) {
+      part pan = box(420mm, 40mm, 400mm) color #2c5f8a at((s - 24.5) * 500mm, 400mm * (r + 1) + 430mm, -800mm * r - 350mm);
+      part backrest = box(420mm, 420mm, 40mm) color #2c5f8a at((s - 24.5) * 500mm, 400mm * (r + 1) + 620mm, -800mm * r - 570mm);
+    }
+  }
+}

@@ -1,0 +1,10 @@
+solidtext 0.6;
+scene RoofTrusses {
+  param frames = 7;
+  repeat frame(f, frames) {
+    part rafterR = box(1000mm * sqrt(13), 160mm, 60mm) color #8b5a2b at(1500mm, 1000mm, 600mm * f) rotate(0deg, 0deg, 146.30993deg);
+    part rafterL = box(1000mm * sqrt(13), 160mm, 60mm) color #8b5a2b at(-1500mm, 1000mm, 600mm * f) rotate(0deg, 0deg, 33.69007deg);
+    part tie = box(6000mm, 160mm, 60mm) color #8b5a2b at(0mm, 0mm, 600mm * f);
+  }
+  part ridge = box(60mm, 200mm, 600mm * (frames - 1) + 60mm) color #6b4423 at(0mm, 2000mm, 300mm * (frames - 1));
+}

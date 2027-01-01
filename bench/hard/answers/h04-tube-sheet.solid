@@ -1,0 +1,7 @@
+solidtext 0.6;
+scene TubeSheet {
+  param rings = 3;
+  fn kk(j) = floor((sqrt(1 + 4 * j / 3) - 1) / 2) + 1;
+  fn slot(j) = j - 3 * kk(j) * (kk(j) - 1);
+  part sheet = cylinder(200mm, 30mm, 96) holes(i, 1 + 3 * rings * (rings + 1))(10mm, if(i == 0, 0mm, 40mm * kk(i - 1) * cos(60deg * slot(i - 1) / kk(i - 1))), if(i == 0, 0mm, 40mm * kk(i - 1) * sin(60deg * slot(i - 1) / kk(i - 1))), 24) color #9aa3ab at(0mm, 15mm, 0mm);
+}

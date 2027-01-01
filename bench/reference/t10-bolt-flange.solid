@@ -1,0 +1,8 @@
+solidtext 0.4;
+scene Model {
+  param bolts = 6;
+  part disc = cylinder(120mm, 18mm, 128)
+    hole(45mm, 0mm, 0mm, 64)
+    holes(i, bolts)(8mm, 90mm * cos(360deg / bolts * i), 90mm * sin(360deg / bolts * i), 32)
+    color #999999 at(0mm, 9mm, 0mm);
+}

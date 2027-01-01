@@ -1,0 +1,20 @@
+solidtext 0.4;
+// Dining table: top plus four square legs inset from the corners. Units: mm.
+// Y is up, floor at y = 0. Legs stand on the floor and touch the top underside.
+scene DiningTable {
+  param length = 1400mm;
+  param width = 800mm;
+  param height = 750mm;
+  param legSize = 70mm;
+  let topThickness = 30mm;
+  let inset = 60mm;
+  let legHeight = height - topThickness;
+  fn legX(s) = s * (length / 2 - inset);
+  fn legZ(s) = s * (width / 2 - inset);
+
+  part legFrontLeft = box(legSize, legHeight, legSize) color #6b4a2e at(legX(-1), legHeight / 2, legZ(1));
+  part legFrontRight = box(legSize, legHeight, legSize) color #6b4a2e at(legX(1), legHeight / 2, legZ(1));
+  part legBackLeft = box(legSize, legHeight, legSize) color #6b4a2e at(legX(-1), legHeight / 2, legZ(-1));
+  part legBackRight = box(legSize, legHeight, legSize) color #6b4a2e at(legX(1), legHeight / 2, legZ(-1));
+  part top = box(length, topThickness, width) color #c49a6c at(0mm, height - topThickness / 2, 0mm);
+}

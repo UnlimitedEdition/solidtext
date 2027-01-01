@@ -1,0 +1,11 @@
+solidtext 0.4;
+scene Model {
+  param length = 1200mm;
+  part top = box(length, 30mm, 700mm) color #b08050 at(0mm, 735mm, 0mm);
+  repeat sides(i, 2) {
+    repeat ends(j, 2) {
+      part leg = box(50mm, 720mm, 50mm) color #555555
+        at((535mm) * (2 * i - 1), 360mm, 285mm * (2 * j - 1));
+    }
+  }
+}

@@ -1,0 +1,11 @@
+solidtext 0.4;
+scene Model {
+  param pipes = 5;
+  part west = box(60mm, 1000mm, 60mm) color #556677 at(-570mm, 500mm, 0mm);
+  part east = box(60mm, 1000mm, 60mm) color #556677 at(570mm, 500mm, 0mm);
+  part beam = box(1200mm, 60mm, 60mm) color #556677 at(0mm, 1030mm, 0mm);
+  repeat row(i, pipes) {
+    part pipe = cylinder(50mm, 800mm, 64) color #cc5533
+      at((i - (pipes - 1) / 2) * 180mm, 1110mm, 0mm) rotate(90deg, 0deg, 0deg);
+  }
+}

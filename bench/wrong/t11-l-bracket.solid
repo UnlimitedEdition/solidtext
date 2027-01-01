@@ -1,0 +1,10 @@
+solidtext 0.4;
+scene Model {
+  param width = 80mm;
+  let edge = width / 2 - 20mm;
+  part base = box(100mm, 8mm, width)
+    holes(i, 2)(4.5mm, 20mm, edge * (2 * i - 1), 32)
+    color #999999 at(50mm, 4mm, 0mm);
+  part upright = box(120mm, 8mm, width)
+        color #999999 at(4mm, 60mm, 0mm) rotate(0deg, 0deg, 90deg);
+}

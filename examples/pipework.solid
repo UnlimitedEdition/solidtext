@@ -1,0 +1,75 @@
+solidtext 0.6;
+// Pumping skid: suction and discharge lines with elbows, flanges, a valve and supports.
+scene Pipework {
+  param pipeRadius = 57mm;
+  param wall = 4mm;
+  param height = 1100mm;
+  param bolts = 8;
+  param gauge = true;
+
+  let bend = pipeRadius * 3;
+  let steel = 7850;
+  let flange = pipeRadius * 1.9;
+  let inner = pipeRadius - wall;
+
+  component joint() {
+    part disc = cylinder(flange, 22mm, 64)
+      hole(inner, 0mm, 0mm, 64)
+      holes(i, bolts)(9mm, flange * 0.78 * cos(i * 360deg / bolts), flange * 0.78 * sin(i * 360deg / bolts), 20)
+      color #9aa4a9 material(1, 0.38) density(steel);
+    repeat bolt(k, bolts) {
+      part head = cylinder(13mm, 12mm, 6) color #5c666b material(1, 0.3) density(steel)
+        at(flange * 0.78 * cos(k * 360deg / bolts), 17mm, flange * 0.78 * sin(k * 360deg / bolts));
+    }
+  }
+  component support(h) {
+    part foot = box(200mm, 12mm, 200mm) color #2d3a40 density(steel) at(0mm, 6mm, 0mm);
+    part post = tube(38mm, 34mm, h - 12mm, 40) color #2d3a40 density(steel) at(0mm, h / 2 + 6mm, 0mm);
+  }
+
+  part skid = box(3000mm, 80mm, 1300mm) chamfer(8mm) color #47555c density(2400) at(0mm, -40mm, 0mm);
+
+  part discharge = pipe(pipeRadius, inner, bend, 48,
+    -1100mm, 260mm, 300mm,
+    -1100mm, height, 300mm,
+    500mm, height, 300mm,
+    500mm, height, -350mm,
+    1300mm, height, -350mm) color #2f7f9e material(0.2, 0.4) density(steel);
+  part suction = pipe(pipeRadius, inner, bend, 48,
+    -1100mm, 260mm, -300mm,
+    -1100mm, 620mm, -300mm,
+    0mm, 620mm, -300mm,
+    1300mm, 620mm, 250mm) color #3b8f5a material(0.2, 0.4) density(steel);
+
+  repeat pumps(p, 2) {
+    group pump at(-1100mm, 0mm, 300mm - p * 600mm) {
+      part base = box(420mm, 60mm, 420mm) chamfer(6mm) color #2d3a40 density(2400) at(0mm, 30mm, 0mm);
+      part casing = cylinder(150mm, 170mm, 64) fillet(20mm, 4) color #c4572b at(0mm, 145mm, 0mm);
+      part motor = cylinder(105mm, 380mm, 48) fillet(16mm, 4) color #c4572b at(-250mm, 170mm, 0mm) rotate(0deg, 0deg, 90deg);
+      instance mouth = joint() at(0mm, 250mm, 0mm);
+    }
+  }
+  instance end1 = joint() at(1300mm, height, -350mm) rotate(0deg, 0deg, -90deg);
+  group outlet at(1300mm, 620mm, 250mm) rotate(0deg, -22.93deg, 0deg) {
+    instance end2 = joint() rotate(0deg, 0deg, -90deg);
+  }
+
+  group valve at(-300mm, height, 300mm) {
+    part body = sphere(pipeRadius * 1.6, 48) color #d9a12e material(0.4, 0.4) density(steel);
+    instance left = joint() at(-130mm, 0mm, 0mm) rotate(0deg, 0deg, 90deg);
+    instance right = joint() at(130mm, 0mm, 0mm) rotate(0deg, 0deg, -90deg);
+    part stem = cylinder(14mm, 260mm, 24) color #c3cbce material(1, 0.25) density(steel) at(0mm, 180mm, 0mm);
+    part wheel = tube(130mm, 112mm, 18mm, 64) color #b3261e density(steel) at(0mm, 300mm, 0mm);
+    repeat spokes(s, 3) {
+      part spoke = box(240mm, 12mm, 14mm) color #b3261e density(steel) at(0mm, 300mm, 0mm) rotate(0deg, s * 60deg, 0deg);
+    }
+  }
+  if meter (gauge) {
+    part tap = cylinder(9mm, 160mm, 20) color #c3cbce material(1, 0.25) at(250mm, height + 120mm, 300mm);
+    part dial = cylinder(62mm, 34mm, 48) fillet(6mm, 3) color #20282c at(250mm, height + 250mm, 300mm) rotate(90deg, 0deg, 0deg);
+    part face = cylinder(52mm, 4mm, 48) color #f4f6f6 glow(0.3) at(250mm, height + 250mm, 318mm) rotate(90deg, 0deg, 0deg);
+  }
+  instance leg1 = support(height - pipeRadius) at(150mm, 0mm, 300mm);
+  instance leg2 = support(height - pipeRadius) at(1000mm, 0mm, -350mm);
+  instance leg3 = support(620mm - pipeRadius) at(-500mm, 0mm, -300mm);
+}

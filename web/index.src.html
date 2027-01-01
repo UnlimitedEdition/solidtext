@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--HEAD-->
+<meta name="author" content="Milan Tošić">
+<title>Solidtext editor: 3D models from a few lines of code</title>
+<meta name="description" content="Write a 3D model as short text, change it with sliders and download it as GLB or STL. Runs in your browser, with no account and no upload.">
+<meta name="theme-color" content="#10222b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230b6652' d='M16 2l12 7v14l-12 7-12-7V9z'/%3E%3Cpath fill='%23bfe3d8' d='M16 2l12 7-12 7L4 9z'/%3E%3C/svg%3E">
+<style>/*CSS*/</style>
+</head>
+<body>
+<a class="skip" href="#code">Skip to the code</a>
+<header>
+  <h1>Solidtext <span>alpha</span></h1>
+  <div class="bar">
+    <label class="pick"><span>Example</span> <select id="example"></select></label>
+    <button type="button" id="open">Open</button>
+    <button type="button" id="save">Save</button>
+    <button type="button" id="share">Copy link</button>
+    <button type="button" id="guide">Copy guide for AI</button>
+    <input type="file" id="file" accept=".solid,.geo64,.txt,text/plain" hidden>
+  </div>
+</header>
+<main>
+  <section class="app" aria-label="Editor">
+    <div class="pane model">
+      <div class="stage">
+        <canvas id="view" role="img" aria-label="3D model" tabindex="0"></canvas>
+        <p id="nogl" hidden>This browser has no WebGL 2, so the picture is missing. Checks and downloads still work.</p>
+        <div class="views" role="group" aria-label="View">
+          <button type="button" data-view="fit">Fit</button><button type="button" data-view="front">Front</button><button type="button" data-view="side">Side</button><button type="button" data-view="top">Top</button><button type="button" id="closer" aria-label="Zoom in">+</button><button type="button" id="farther" aria-label="Zoom out">−</button>
+        </div>
+      </div>
+      <p id="picked" role="status"></p>
+      <dl id="facts"></dl>
+      <div class="get"><button type="button" class="main" id="glb">Download GLB</button><button type="button" class="main" id="stl">Download STL</button></div>
+    </div>
+    <details class="pane list" id="list">
+      <summary><h2>Parts list</h2> <span id="total"></span></summary>
+      <div class="scroll" tabindex="0" role="region" aria-label="Parts list"><table><thead><tr><th scope="col">Part</th><th scope="col">Qty</th><th scope="col">Dimensions, mm</th><th scope="col">Pipe, mm</th><th scope="col">Mass, kg</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <p class="get"><button type="button" id="csv">Download CSV</button> <span id="unweighed"></span></p>
+    </details>
+    <div class="pane controls">
+      <h2>Parameters</h2>
+      <div id="params"></div>
+    </div>
+    <div class="pane source">
+      <div class="title"><h2><label for="code">Code</label></h2><span id="state" class="tag"></span></div>
+      <div class="editor"><div id="lines" aria-hidden="true"></div><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
+      <div id="message" role="status"></div>
+    </div>
+  </section>
+  <section class="about" aria-labelledby="h-what">
+    <div><h2 id="h-what">What this is</h2><p>Solidtext is a small language for 3D models. You describe shapes, sizes and repeats, and it builds closed solids. Mistakes such as a hole that runs past an edge are refused with the line number and a suggested repair.</p></div>
+    <div><h2>Use it with an AI assistant</h2><p>Press <b>Copy guide for AI</b>, paste it into your assistant and describe what you need. Paste the answer into the code box. Solidtext cannot run scripts or reach the network, so code from someone else can only describe a shape.</p></div>
+    <div><h2>What to do with the file</h2><p>GLB goes into websites, Blender and game engines. STL goes into 3D printing software, in millimetres with Y up. Overlapping parts are not merged in the STL file.</p></div>
+    <div><h2>Your data</h2><p>There is no account, no cookie and no upload. Your draft is kept only in this browser. A copied link contains the whole model in the part after the # sign, so anyone with the link can see it.</p><p><button type="button" id="forget">Delete my draft</button></p></div>
+  </section>
+</main>
+<footer><p>© 2027 Milan Tošić. Alpha version: the language can still change, so keep a copy of your code.</p></footer>
+<noscript><p>The editor needs JavaScript.</p></noscript>
+<div id="toast" role="status"></div>
+<script type="module">/*JS*/</script>
+</body>
+</html>

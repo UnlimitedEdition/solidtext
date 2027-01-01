@@ -1,0 +1,13 @@
+solidtext 0.2;
+scene Parking {
+  param rows = 10;
+  param columns = 10;
+  repeat row(r,rows) {
+    repeat column(c,columns) {
+      group car at((c-(columns-1)/2)*3m,0m,(r-(rows-1)/2)*5m) {
+        part body = box(1.8m,1m,4m) color #2369ad at(0m,0.8m,0m);
+        part cabin = box(1.4m,0.8m,1.8m) color #547b94 at(0m,1.7m,0m);
+      }
+    }
+  }
+}

@@ -1,0 +1,2 @@
+solidtext 0.6; scene A { param frames = 7; let l = sqrt(13)*1m; let a = atan2(2m,3m); repeat f(k,frames){ repeat s(i,2){ part rafter = box(l,160mm,60mm) color #b08d5b at((i*2-1)*1.5m,1m,600mm*k) rotate(0deg,0deg,if(i==0,a,-a)); } part tie = box(6m,160mm,60mm) color #b08d5b at(0mm,0mm,600mm*k); }
+part ridge = box(60mm,200mm,600mm*(frames-1)+60mm) color #8a6a4a at(0mm,2m,300mm*(frames-1)); }

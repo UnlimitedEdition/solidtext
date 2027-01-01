@@ -1,0 +1,173 @@
+solidtext 0.2;
+scene Titanic {
+  // Original procedural display model. Scale 0.7, illustrative dimensions.
+  param deckY = 14.56m;
+  param funnelHeight = 12.6m;
+  param funnelRadius = 2.52m;
+  param propSpeed = 90deg;
+  fn alpha(i,n) = i * 360deg / n;
+
+  part sea = box(190m,2m,199m) color #1f5b80 at(0m,-1.05m,0m);
+
+  part keelLayer = extrude(2.45m,
+    -2.1m,-82.6m, 2.1m,-82.6m, 4.2m,-77m, 5.25m,-63m, 5.25m,35m, 4.55m,56m, 2.8m,70m,
+    0m,81.2m, -2.8m,70m, -4.55m,56m, -5.25m,35m, -5.25m,-63m, -4.2m,-77m)
+    color #7f2a24 at(0m,-7.35m,0m);
+  part midLayer = extrude(2.45m,
+    -2.8m,-89.6m, 2.8m,-89.6m, 5.6m,-85.4m, 7.7m,-75.6m, 8.54m,-59.5m, 8.54m,38.5m, 7.84m,57.4m,
+    5.6m,71.4m, 2.8m,81.2m, 0m,88.9m, -2.8m,81.2m, -5.6m,71.4m, -7.84m,57.4m, -8.54m,38.5m,
+    -8.54m,-59.5m, -7.7m,-75.6m, -5.6m,-85.4m)
+    color #7f2a24 at(0m,-4.9m,0m);
+  part waterLayer = extrude(2.45m,
+    -3.5m,-93.8m, 3.5m,-93.8m, 7m,-89.6m, 9.1m,-80.5m, 9.8m,-66.5m, 9.8m,42m, 9.1m,59.5m,
+    7m,75.6m, 3.5m,86.8m, 0m,93.8m, -3.5m,86.8m, -7m,75.6m, -9.1m,59.5m, -9.8m,42m,
+    -9.8m,-66.5m, -9.1m,-80.5m, -7m,-89.6m)
+    color #7f2a24 at(0m,-2.45m,0m);
+  part blackLow = extrude(4.2m,
+    -3.5m,-93.8m, 3.5m,-93.8m, 7m,-89.6m, 9.1m,-80.5m, 9.8m,-66.5m, 9.8m,42m, 9.1m,59.5m,
+    7m,75.6m, 3.5m,86.8m, 0m,93.8m, -3.5m,86.8m, -7m,75.6m, -9.1m,59.5m, -9.8m,42m,
+    -9.8m,-66.5m, -9.1m,-80.5m, -7m,-89.6m)
+    color #16191f at(0m,0m,0m);
+  part whiteLine = extrude(0.28m,
+    -3.57m,-93.87m, 3.57m,-93.87m, 7.07m,-89.67m, 9.17m,-80.5m, 9.87m,-66.5m, 9.87m,42m,
+    9.17m,59.5m, 7.07m,75.6m, 3.57m,86.87m, 0m,93.87m, -3.57m,86.87m, -7.07m,75.6m,
+    -9.17m,59.5m, -9.87m,42m, -9.87m,-66.5m, -9.17m,-80.5m, -7.07m,-89.67m)
+    color #e8e3d2 at(0m,4.2m,0m);
+  part blackUp = extrude(3.57m,
+    -3.5m,-93.8m, 3.5m,-93.8m, 7m,-89.6m, 9.1m,-80.5m, 9.8m,-66.5m, 9.8m,42m, 9.1m,59.5m,
+    7m,75.6m, 3.5m,86.8m, 0m,93.8m, -3.5m,86.8m, -7m,75.6m, -9.1m,59.5m, -9.8m,42m,
+    -9.8m,-66.5m, -9.1m,-80.5m, -7m,-89.6m)
+    color #16191f at(0m,4.48m,0m);
+  part deckPlank = extrude(0.07m,
+    -3.36m,-93.1m, 3.36m,-93.1m, 6.72m,-89.25m, 8.82m,-80.5m, 9.52m,-66.5m, 9.52m,42m,
+    8.82m,59.5m, 6.72m,75.6m, 3.36m,86.45m, 0m,93.1m, -3.36m,86.45m, -6.72m,75.6m,
+    -8.82m,59.5m, -9.52m,42m, -9.52m,-66.5m, -8.82m,-80.5m, -6.72m,-89.25m)
+    color #b98f5b at(0m,8.05m,0m);
+  part bowDeck = extrude(2.03m,
+    -8.61m,64.4m, 8.61m,64.4m, 6.86m,75.6m, 3.36m,86.1m, 0m,92.75m, -3.36m,86.1m, -6.86m,75.6m)
+    color #a9825a at(0m,8.12m,0m);
+  part poopDeck = extrude(2.03m,
+    -3.36m,-93.1m, 3.36m,-93.1m, 6.86m,-89.6m, 8.96m,-80.5m, 9.38m,-70m,
+    -9.38m,-70m, -8.96m,-80.5m, -6.86m,-89.6m)
+    color #a9825a at(0m,8.12m,0m);
+
+  part rudder = box(0.49m,7.7m,3.5m) color #7f2a24 at(0m,-3.85m,-92.05m);
+  repeat props(p,3) {
+    let px = (p - 1) * 7.14m;
+    let pz = -95.2m + (p - 1) * (p - 1) * 8.4m;
+    group propMount at(px,-5.6m,pz) {
+      group propSpin spin(0deg,0deg,propSpeed) {
+        part propHub = cylinder(0.49m,0.98m,24) color #b8892f rotate(90deg,0deg,0deg);
+        repeat blades(b,3) {
+          group bladeAxis rotate(0deg,0deg,alpha(b,3)) {
+            part blade = box(0.49m,2.38m,0.126m) color #b8892f
+              at(0m,1.54m,0m) rotate(0deg,30deg,0deg);
+          }
+        }
+      }
+    }
+  }
+
+  part lowerHouse = box(16.8m,3.5m,122.5m) color #ece8dc at(0m,9.8m,-5.25m);
+  part upperHouse = box(15.4m,2.8m,116.2m) color #ece8dc at(0m,12.95m,-4.9m);
+  part boatDeck = box(16.1m,0.21m,116.2m) color #b98f5b at(0m,14.455m,-4.9m);
+  part bridgeHouse = box(14m,2.8m,8.4m) color #ece8dc at(0m,deckY + 1.4m,49m);
+  part wheelhouse = box(8.4m,2.1m,5.6m) color #ece8dc at(0m,deckY + 3.85m,49m);
+  part wheelRoof = box(9.1m,0.28m,6.3m) color #2a2f33 at(0m,deckY + 5.04m,49m);
+  part bridgeWings = box(19.6m,0.35m,1.82m) color #d8d2c2 at(0m,deckY + 2.975m,49m);
+  part aftHouse = box(9.8m,2.1m,8.4m) color #ece8dc at(0m,11.2m,-78.4m);
+  part quarters = box(8.4m,2.1m,7m) color #ece8dc at(0m,deckY + 1.05m,39.2m);
+  repeat bridgeWindows(i,5) {
+    part bridgeGlass = box(0.91m,0.77m,0.07m) color #23394a
+      at(-2.8m + i * 1.4m,deckY + 3.92m,51.835m);
+  }
+  repeat skylights(i,3) {
+    part skylight = box(3.5m,0.56m,6.3m) color #6b7a80 at(0m,deckY + 0.28m,12.25m - i * 17.5m);
+  }
+  part hatch = box(4.9m,0.56m,4.2m) color #5c4a36 at(0m,8.4m,60.2m);
+
+  repeat funnels(f,4) {
+    let fz = 21m - f * 17.5m;
+    part funnel = cylinder(funnelRadius,funnelHeight,48) color #d8a33f
+      at(0m,deckY + funnelHeight / 2,fz);
+    part funnelCap = cylinder(funnelRadius + 0.014m,2.45m,48) color #14161a
+      at(0m,deckY + funnelHeight - 1.225m,fz);
+    part funnelRim = tube(funnelRadius + 0.07m,funnelRadius - 0.21m,0.28m,48) color #14161a
+      at(0m,deckY + funnelHeight + 0.14m,fz);
+    part steamPipe = cylinder(0.245m,9.8m,16) color #c9c4b4
+      at(0m,deckY + 4.9m,fz + funnelRadius + 0.21m);
+  }
+
+  repeat masts(q,2) {
+    let mz = 70m - q * 147m;
+    let base = 10.15m;
+    let h = 22.4m - q * 4.2m;
+    part mast = cylinder(0.315m,h,16) color #5a4634 at(0m,base + h / 2,mz);
+    part yardLow = box(8.4m,0.21m,0.21m) color #5a4634 at(0m,base + h * 0.5,mz);
+    part yardHigh = box(5.6m,0.175m,0.175m) color #5a4634 at(0m,base + h * 0.82,mz);
+    part nest = cylinder(0.63m,1.12m,16) color #3a2c22 at(0m,base + h * 0.66,mz);
+    part topmast = cylinder(0.154m,h * 0.3,12) color #5a4634 at(0m,base + h + h * 0.15,mz);
+  }
+
+  part aftPole = cylinder(0.056m,6.3m,8) color #5a4634 at(0m,13.3m,-91.7m);
+  part aftFlag = box(0.035m,1.26m,2.1m) color #b3262d at(0m,15.75m,-92.82m);
+  part bowPole = cylinder(0.056m,3.5m,8) color #5a4634 at(0m,11.9m,89.6m);
+
+  repeat sides(s,2) {
+    let sign = s * 2 - 1;
+
+    part lowerStrip = box(0.084m,1.26m,120.4m) color #22384a at(sign * 8.4m,10.08m,-4.9m);
+    part upperStrip = box(0.084m,1.12m,113.4m) color #22384a at(sign * 7.7m,13.02m,-4.9m);
+    repeat lowerMullions(i,34) {
+      part lowerMullion = box(0.14m,1.33m,0.245m) color #ece8dc
+        at(sign * 8.428m,10.08m,-64.75m + i * 3.5m);
+    }
+    repeat upperMullions(i,32) {
+      part upperMullion = box(0.14m,1.19m,0.245m) color #ece8dc
+        at(sign * 7.728m,13.02m,-61.25m + i * 3.5m);
+    }
+
+    repeat portholes(i,50) {
+      part porthole = cylinder(0.196m,0.14m,10) color #e7c65a
+        at(sign * 9.8m,2.94m,-65.1m + i * 2.135m) rotate(0deg,0deg,90deg);
+    }
+
+    part deckRail = box(0.084m,0.084m,112m) color #c9c4b4 at(sign * 8.015m,deckY + 0.7m,-4.9m);
+    repeat railPosts(k,33) {
+      part railPost = box(0.07m,0.7m,0.07m) color #c9c4b4
+        at(sign * 8.015m,deckY + 0.35m,-61.6m + k * 3.5m);
+    }
+
+    repeat forwardBoats(i,5) {
+      let z = 14m + i * 6.65m;
+      part boat = extrude(0.84m,
+        0m,-3.15m, 0.98m,-2.24m, 1.12m,0m, 0.98m,2.24m, 0m,3.15m,
+        -0.98m,2.24m, -1.12m,0m, -0.98m,-2.24m)
+        color #e8e2d0 at(sign * 6.72m,14.91m,z);
+      repeat davits(k,2) {
+        part davit = cylinder(0.105m,2.8m,12) color #222a2b
+          at(sign * 7.63m,deckY + 1.4m,z + (k * 2 - 1) * 2.1m);
+      }
+    }
+    repeat aftBoats(i,5) {
+      let z = -36.4m - i * 6.3m;
+      part boat = extrude(0.84m,
+        0m,-3.15m, 0.98m,-2.24m, 1.12m,0m, 0.98m,2.24m, 0m,3.15m,
+        -0.98m,2.24m, -1.12m,0m, -0.98m,-2.24m)
+        color #e8e2d0 at(sign * 6.72m,14.91m,z);
+      repeat davits(k,2) {
+        part davit = cylinder(0.105m,2.8m,12) color #222a2b
+          at(sign * 7.63m,deckY + 1.4m,z + (k * 2 - 1) * 2.1m);
+      }
+    }
+
+    repeat vents(i,3) {
+      let z = -72.8m - i * 6.3m;
+      part ventStem = cylinder(0.245m,1.4m,12) color #2a2f33 at(sign * 6.72m,10.85m,z);
+      part ventHead = cylinder(0.49m,0.56m,16) color #b33a2b at(sign * 6.72m,11.83m,z);
+    }
+
+    part capstan = cylinder(0.84m,0.98m,24) color #3a3a3a at(sign * 2.1m,10.64m,78.4m);
+    part anchor = box(0.42m,1.54m,0.98m) color #2a2a2a at(sign * 7.14m,6.65m,75.6m);
+  }
+}

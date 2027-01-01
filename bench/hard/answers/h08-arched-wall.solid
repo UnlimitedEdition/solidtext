@@ -1,0 +1,38 @@
+solidtext 0.6;
+scene ArchedWall {
+  param openings = 2;
+  repeat bay(i, openings) {
+    part seg = extrude(200mm,
+      -1000mm, 0mm,
+      -500mm, 0mm,
+      -500mm, 1500mm,
+      -495.72mm, 1565.26mm,
+      -482.96mm, 1629.41mm,
+      -461.94mm, 1691.34mm,
+      -433.01mm, 1750mm,
+      -396.68mm, 1804.38mm,
+      -353.55mm, 1853.55mm,
+      -304.38mm, 1896.68mm,
+      -250mm, 1933.01mm,
+      -191.34mm, 1961.94mm,
+      -129.41mm, 1982.96mm,
+      -65.26mm, 1995.72mm,
+      0mm, 2000mm,
+      65.26mm, 1995.72mm,
+      129.41mm, 1982.96mm,
+      191.34mm, 1961.94mm,
+      250mm, 1933.01mm,
+      304.38mm, 1896.68mm,
+      353.55mm, 1853.55mm,
+      396.68mm, 1804.38mm,
+      433.01mm, 1750mm,
+      461.94mm, 1691.34mm,
+      482.96mm, 1629.41mm,
+      495.72mm, 1565.26mm,
+      500mm, 1500mm,
+      500mm, 0mm,
+      1000mm, 0mm,
+      1000mm, 3000mm,
+      -1000mm, 3000mm) color #d6d0c4 at(2000mm * i - 1000mm * (openings - 1), 0mm, 0mm) rotate(-90deg, 0deg, 0deg);
+  }
+}

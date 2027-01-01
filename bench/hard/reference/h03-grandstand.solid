@@ -1,0 +1,1 @@
+solidtext 0.6; scene A { param rows = 20; repeat r(k,rows){ part step = box(25m,(k+1)*400mm,800mm) color #888888 at(0mm,(k+1)*200mm,-800mm*k-400mm); repeat s(i,50){ part pan = box(420mm,40mm,400mm) color #c8322f at((i-24.5)*500mm,(k+1)*400mm+430mm,-800mm*k-350mm); part back = box(420mm,420mm,40mm) color #c8322f at((i-24.5)*500mm,(k+1)*400mm+620mm,-800mm*k-570mm); } } }

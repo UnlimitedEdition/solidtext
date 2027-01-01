@@ -1,0 +1,12 @@
+solidtext 0.5;
+scene Model {
+  param width = 600mm;
+  part left = box(18mm, 720mm, 500mm) color #b08050 at(9mm - width / 2, 360mm, 0mm);
+  part right = box(18mm, 720mm, 500mm) color #b08050 at(width / 2 - 9mm, 360mm, 0mm);
+  part floorboard = box(width - 36mm, 18mm, 500mm) color #b08050 at(0mm, 9mm, 0mm);
+  part lid = box(width - 36mm, 18mm, 500mm) color #b08050 at(0mm, 711mm, 0mm);
+  part back = box(width - 36mm, 684mm, 6mm) color #8a6a4a at(0mm, 360mm, -247mm);
+  if door (width >= 100mm) {
+    part panel = box(width, 720mm, 18mm) color #d0b090 at(0mm, 360mm, 259mm);
+  }
+}

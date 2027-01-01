@@ -1,0 +1,54 @@
+solidtext 0.2;
+scene Meridian {
+  // Change a count or a length, then build.
+  param blades = 11;
+  param sweep = 22mm;
+  param rise = 10mm;
+  param speed = 32deg;
+
+  fn radial(i, n) = 360deg * i / n;
+
+  // Fixed bearing housing and outer race
+  part casing = tube(94mm, 81mm, 23mm, 96)
+    color #385363 at(0mm, -3mm, 0mm);
+  part rim = tube(93mm, 86mm, 3mm, 96)
+    color #a8c1ca at(0mm, 10mm, 0mm);
+  part gasket = tube(85mm, 82mm, 2mm, 96)
+    color #203642 at(0mm, 9.5mm, 0mm);
+  part platform = tube(86mm, 13mm, 4mm, 96)
+    color #203947 at(0mm, -16.5mm, 0mm);
+  part bearing = tube(18mm, 10mm, 13mm, 64)
+    color #78919b at(0mm, -9mm, 0mm);
+
+  repeat mounts(k, 12) {
+    group bolt rotate(0deg, radial(k, 12), 0deg) {
+      part socket = cylinder(2.55mm, 1.8mm, 6)
+        color #324957 at(89.5mm, 12.2mm, 0mm);
+      part pin = cylinder(1.2mm, 0.45mm, 6)
+        color #93adb4 at(89.5mm, 13.1mm, 0mm);
+    }
+  }
+
+  // Joint axis passes through the shaft.
+  group rotor spin(0deg, speed, 0deg) {
+    part shaft = cylinder(9mm, 42mm, 64)
+      color #c8d7da at(0mm, -1mm, 0mm);
+    part hub = lathe(72, 22mm,-5mm, 24mm,-2mm,
+      24mm,8mm, 20mm,16mm, 14mm,19mm)
+      color #ee712d;
+    part cap = tube(14mm, 9mm, 2mm, 64)
+      color #243c48 at(0mm, 20mm, 0mm);
+    part nut = cylinder(8mm, 4mm, 6)
+      color #8aa4b0 at(0mm, 22mm, 0mm);
+
+    repeat vanes(i, blades) {
+      group joint rotate(0deg, radial(i, blades), 0deg) {
+        part foil = extrude(rise,
+          21mm,-3mm, 49mm,-1mm, 70mm,sweep * 0.48,
+          76mm,sweep, 65mm,sweep + 4mm,
+          44mm,13mm, 21mm,5mm)
+          color #ef7734 at(0mm, 2mm, 0mm);
+      }
+    }
+  }
+}

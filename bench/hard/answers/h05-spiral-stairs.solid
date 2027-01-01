@@ -1,0 +1,8 @@
+solidtext 0.6;
+scene SpiralStairs {
+  param steps = 16;
+  part column = cylinder(80mm, 180mm * steps + 900mm, 48) color #8c8c8c at(0mm, (180mm * steps + 900mm) / 2, 0mm);
+  repeat tread(i, steps) {
+    part step = box(900mm, 40mm, 260mm) color #b08a5a at(450mm * cos(22.5deg * i), 180mm * (i + 1) - 20mm, -450mm * sin(22.5deg * i)) rotate(0deg, 22.5deg * i, 0deg);
+  }
+}

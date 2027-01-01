@@ -1,0 +1,19 @@
+solidtext 0.4;
+// Flange: round disc with a central bore and a bolt circle. Axis along Y, units: mm.
+// The disc is centered on the origin; bolt holes sit on the bolt circle.
+scene Flange {
+  param outerRadius = 110mm;
+  param thickness = 18mm;
+  param boreRadius = 50mm;
+  param bolts = 8;
+  param boltCircle = 85mm;
+  let boltRadius = 9mm;
+  let step = 360deg / bolts;
+  fn boltX(i) = boltCircle * cos(i * step);
+  fn boltZ(i) = boltCircle * sin(i * step);
+
+  part disc = cylinder(outerRadius, thickness, 96)
+    hole(boreRadius, 0mm, 0mm, 64)
+    holes(i, bolts)(boltRadius, boltX(i), boltZ(i), 24)
+    color #9aa3ab material(1, 0.35);
+}

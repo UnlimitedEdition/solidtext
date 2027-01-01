@@ -1,0 +1,5 @@
+solidtext 0.6;
+scene PipeRun {
+  param rise = 900mm;
+  part run = pipe(30mm, 27mm, 120mm, 48, 0mm, 0mm, 0mm, 0mm, rise, 0mm, 1200mm, rise, 0mm, 1200mm, rise, 800mm) color #2f7f9e;
+}

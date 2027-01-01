@@ -1,0 +1,10 @@
+solidtext 0.4;
+scene Model {
+  param posts = 4;
+  let run = 1500mm * posts;
+  repeat line(i, posts) {
+    part post = box(80mm, 1200mm, 80mm) color #6b4a2a at(1500mm * i, 600mm, 0mm);
+  }
+  part lower = box(run, 100mm, 40mm) color #8a6a4a at(run / 2, 300mm, 60mm);
+  part upper = box(run, 100mm, 40mm) color #8a6a4a at(run / 2, 900mm, 60mm);
+}

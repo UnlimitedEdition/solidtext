@@ -1,0 +1,16 @@
+solidtext 0.6;
+scene DisplayCase {
+  param shelves = 3;
+  part base = box(1000mm, 100mm, 400mm) color #6b5a4a at(0mm, 50mm, 0mm);
+  part top = box(1000mm, 40mm, 400mm) color #6b5a4a at(0mm, 1780mm, 0mm);
+  part postFrontRight = box(30mm, 1660mm, 30mm) color #3a3a3a at(485mm, 930mm, 185mm);
+  part postFrontLeft = box(30mm, 1660mm, 30mm) color #3a3a3a at(-485mm, 930mm, 185mm);
+  part postBackRight = box(30mm, 1660mm, 30mm) color #3a3a3a at(485mm, 930mm, -185mm);
+  part postBackLeft = box(30mm, 1660mm, 30mm) color #3a3a3a at(-485mm, 930mm, -185mm);
+  part glassBack = box(940mm, 1660mm, 6mm) color #cfeff5 material(0, 0.05, 0.3) at(0mm, 930mm, -197mm);
+  part glassLeft = box(6mm, 1660mm, 340mm) color #cfeff5 material(0, 0.05, 0.3) at(-497mm, 930mm, 0mm);
+  part glassRight = box(6mm, 1660mm, 340mm) color #cfeff5 material(0, 0.05, 0.3) at(497mm, 930mm, 0mm);
+  repeat shelf(i, shelves) {
+    part glassShelf = box(988mm, 8mm, 384mm) color #cfeff5 material(0, 0.05, 0.3) at(0mm, 100mm + 1660mm * (i + 1) / (shelves + 1), -2mm);
+  }
+}

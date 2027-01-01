@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="author" content="Milan Tošić">
+<title>Solidtext: šta hvata pre nego što nacrta</title>
+<meta name="description" content="Tri živa prikaza: otvor preko ivice, kuhinja iz jednog broja i tuđi kod koji ne može da napravi štetu.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<a class="skip" href="#hole" data-t="skip"></a>
+<header>
+  <strong class="mark">Solidtext</strong>
+  <div class="langs" role="group" aria-label="Jezik / Language">
+    <button type="button" data-lang="sr" lang="sr-Latn">Srpski</button>
+    <button type="button" data-lang="en" lang="en">English</button>
+  </div>
+</header>
+<main>
+  <div class="lead">
+    <h1 data-t="title"></h1>
+    <p data-t="intro"></p>
+  </div>
+
+  <section id="hole" aria-labelledby="h-hole">
+    <div class="text">
+      <h2 id="h-hole" data-t="holeTitle"></h2>
+      <p data-t="holeText"></p>
+      <div class="field"><label for="px"><span data-t="position"></span> <output id="pxv" for="px"></output></label><input id="px" type="range" min="0" max="60" step="0.5" value="30"></div>
+      <div class="field"><label for="pr"><span data-t="radius"></span> <output id="prv" for="pr"></output></label><input id="pr" type="range" min="3" max="20" step="0.1" value="8"></div>
+      <button type="button" id="push" class="main" data-t="push"></button>
+    </div>
+    <div class="pair">
+      <figure>
+        <figcaption><b>Solidtext</b> <span id="gs" class="tag"></span></figcaption>
+        <canvas id="cg" role="img"></canvas>
+        <div id="gm" class="msg" role="status"></div>
+      </figure>
+      <figure>
+        <figcaption><b>Three.js</b> <span id="ts" class="tag"></span></figcaption>
+        <canvas id="ct" role="img"></canvas>
+        <div class="msg"><dl id="tm"></dl></div>
+      </figure>
+    </div>
+  </section>
+
+  <section id="kitchen" aria-labelledby="h-kitchen">
+    <div class="text">
+      <h2 id="h-kitchen" data-t="kitchenTitle"></h2>
+      <p data-t="kitchenText"></p>
+      <div id="controls"></div>
+      <p id="delta" class="note" role="status"></p>
+    </div>
+    <div class="pair wide">
+      <figure>
+        <figcaption><b data-t="model"></b> <span id="kn" class="tag ok"></span></figcaption>
+        <canvas id="ck" role="img"></canvas>
+      </figure>
+      <figure>
+        <figcaption><b data-t="source"></b></figcaption>
+        <pre id="code" tabindex="0"></pre>
+      </figure>
+    </div>
+  </section>
+
+  <section id="safe" aria-labelledby="h-safe">
+    <div class="text">
+      <h2 id="h-safe" data-t="safeTitle"></h2>
+      <p data-t="safeText"></p>
+      <div id="attacks" class="choices"></div>
+    </div>
+    <div class="pair">
+      <figure>
+        <figcaption><b>Solidtext</b> <span id="ss" class="tag"></span></figcaption>
+        <label class="sr" for="src" data-t="tryOwn"></label>
+        <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <div id="sm" class="msg" role="status"></div>
+      </figure>
+      <figure>
+        <figcaption><b>JavaScript</b> <span id="js" class="tag"></span></figcaption>
+        <pre id="jcode" tabindex="0"></pre>
+        <div class="msg"><p id="target"></p><button type="button" id="run" data-t="run"></button></div>
+      </figure>
+    </div>
+  </section>
+</main>
+<footer>
+  <p data-t="fair"></p>
+  <p data-t="privacy"></p>
+  <p>© 2027 Milan Tošić. <span data-t="license"></span></p>
+</footer>
+<script type="module">/*JS*/</script>
+</body>
+</html>

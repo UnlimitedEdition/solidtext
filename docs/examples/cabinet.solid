@@ -1,0 +1,24 @@
+solidtext 0.5;
+// Base kitchen cabinet with an optional front door. Units: mm.
+// Y is up, floor at y = 0. Front face is +Z. The carcass is a box with
+// a top, a bottom, two sides and a back; the door is added only when hasDoor is true.
+scene Cabinet {
+  param width = 600mm;
+  param height = 720mm;
+  param depth = 560mm;
+  param panel = 18mm;
+  param hasDoor = true;
+  let inner = width - 2 * panel;
+  let boardHeight = height - 2 * panel;
+  let backThickness = 8mm;
+
+  part sideLeft = box(panel, height, depth) color #d9c7a7 at(-(width / 2 - panel / 2), height / 2, 0mm);
+  part sideRight = box(panel, height, depth) color #d9c7a7 at(width / 2 - panel / 2, height / 2, 0mm);
+  part bottom = box(inner, panel, depth) color #d9c7a7 at(0mm, panel / 2, 0mm);
+  part top = box(inner, panel, depth) color #d9c7a7 at(0mm, height - panel / 2, 0mm);
+  part backPanel = box(inner, boardHeight, backThickness) color #c4b08e at(0mm, height / 2, -depth / 2 + backThickness / 2);
+
+  if door (hasDoor) {
+    part doorPanel = box(inner, boardHeight, panel) color #8a6a4a at(0mm, height / 2, depth / 2 + panel / 2);
+  }
+}

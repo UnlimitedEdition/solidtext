@@ -1,0 +1,20 @@
+# Instructions for coding agents
+
+Solidtext is a text language for 3D models. Programs end in `.solid`.
+
+## When asked to make or change a model
+
+1. Read [docs/language.md](docs/language.md). It is one page and complete. Do not guess syntax from other languages.
+2. Start from the closest program in [docs/examples.md](docs/examples.md).
+3. Use `param` for every size or count the user may want to change.
+4. Run `node bin/solidtext.mjs check model.solid --json`. On an error, repair only the reported place, using `hint`, and check again. See [docs/errors.md](docs/errors.md).
+5. Compare `stats.bounds` with the requested size in millimetres, then look at `node bin/solidtext.mjs render model.solid -o model.png`.
+6. Deliver with `build model.solid -o model.glb` or `.stl`.
+
+Overlapping parts are not merged into one solid. Say so when the model is meant for 3D printing.
+
+## When asked to change this repository
+
+- Run `npm test`. Keep the language, command line and library free of runtime dependencies.
+- Never change what an older dialect accepts or produces. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- After editing `renderer/`, `compiler/`, `geometry/`, `runtime/`, `docs/` or `web/`, rebuild the editor: `npm install && npm run build` in `web/`.

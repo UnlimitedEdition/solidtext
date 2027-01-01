@@ -1,0 +1,2 @@
+solidtext 0.6; scene A { param rings = 3; fn ring(i) = floor((1 + sqrt(1 + 4 * (i + 0.5) / 3)) / 2); fn ang(i) = (i - 3 * ring(i) * (ring(i) - 1)) * 60deg / ring(i);
+part p = cylinder(200mm,30mm,128) hole(10mm,0mm,0mm,24) holes(i, 3*rings*(rings+1))(10mm, 40mm*ring(i)*cos(ang(i)), 40mm*ring(i)*sin(ang(i)), 24) color #999999 at(0mm,15mm,0mm); }

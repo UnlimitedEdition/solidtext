@@ -1,0 +1,10 @@
+solidtext 0.4;
+scene Model {
+  param shelves = 5;
+  part left = box(18mm, 1800mm, 300mm) color #b08050 at(-391mm, 900mm, 0mm);
+  part right = box(18mm, 1800mm, 300mm) color #b08050 at(391mm, 900mm, 0mm);
+  repeat stack(i, shelves) {
+    part board = box(764mm, 18mm, 300mm) color #b08050
+      at(0mm, 9mm + 1782mm / (shelves - 1) * i, 0mm);
+  }
+}

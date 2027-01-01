@@ -1,0 +1,5 @@
+solidtext 0.4;
+scene Model {
+  param width = 800mm;
+  part board = box(width, 20mm, 250mm) color #b08050 at(0mm, 10mm, 0mm);
+}

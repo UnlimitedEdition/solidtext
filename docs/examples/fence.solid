@@ -1,0 +1,21 @@
+solidtext 0.4;
+// Picket fence panel: two end posts, two rails and evenly spaced pickets. Units: mm.
+// Rails run between the posts; pickets touch the front face of the rails.
+scene PicketFence {
+  param length = 2400mm;
+  param height = 1100mm;
+  param pickets = 20;
+  param picketWidth = 60mm;
+  let post = 90mm;
+  let rail = 40mm;
+  let inner = length - post;
+  let pitch = inner / pickets;
+
+  part postLeft = box(post, height, post) color #f2efe6 at(-(length / 2 - post / 2), height / 2, 0mm);
+  part postRight = box(post, height, post) color #f2efe6 at(length / 2 - post / 2, height / 2, 0mm);
+  part railLow = box(inner, 60mm, rail) color #f2efe6 at(0mm, 300mm, 0mm);
+  part railHigh = box(inner, 60mm, rail) color #f2efe6 at(0mm, height - 200mm, 0mm);
+  repeat slat(i, pickets) {
+    part picket = box(picketWidth, height - 100mm, 20mm) color #f2efe6 at(-inner / 2 + pitch / 2 + i * pitch, (height - 100mm) / 2 + 100mm, rail / 2 + 10mm);
+  }
+}

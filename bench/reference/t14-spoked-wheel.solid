@@ -1,0 +1,11 @@
+solidtext 0.4;
+scene Model {
+  param spokes = 6;
+  part rim = tube(300mm, 270mm, 40mm, 128) color #333333 rotate(90deg, 0deg, 0deg);
+  part hub = tube(50mm, 15mm, 60mm, 64) color #777777 rotate(90deg, 0deg, 0deg);
+  repeat star(i, spokes) {
+    group arm rotate(0deg, 0deg, 360deg / spokes * i) {
+      part spoke = cylinder(10mm, 240mm, 32) color #999999 at(160mm, 0mm, 0mm) rotate(0deg, 0deg, -90deg);
+    }
+  }
+}

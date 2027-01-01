@@ -1,0 +1,11 @@
+solidtext 0.4;
+scene Model {
+  param length = 500mm;
+  repeat ends(e, 2) {
+    part flange = cylinder(110mm, 18mm, 128)
+      hole(51mm, 0mm, 0mm, 64)
+      holes(i, 8)(9mm, 90mm * cos(45deg * i), 90mm * sin(45deg * i), 32)
+      color #999999 at(0mm, 9mm + (length - 18mm) * e, 0mm);
+  }
+  part pipe = tube(57mm, 51mm, length - 36mm, 64) color #999999 at(0mm, length / 2, 0mm);
+}

@@ -1,0 +1,11 @@
+solidtext 0.4;
+scene Model {
+  param height = 450mm;
+  part seat = cylinder(180mm, 40mm, 64) color #b08050 at(0mm, height - 20mm, 0mm);
+  repeat sides(i, 2) {
+    repeat ends(j, 2) {
+      part leg = cylinder(20mm, height - 40mm, 32) color #555555
+        at(100mm * (2 * i - 1), (height - 40mm) / 2, 90mm * (2 * j - 1));
+    }
+  }
+}

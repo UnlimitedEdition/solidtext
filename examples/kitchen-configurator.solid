@@ -1,0 +1,51 @@
+solidtext 0.5;
+scene Kitchen {
+  param units = 4;
+  param unitWidth = 600mm;
+  param counter = 920mm;
+  param wallUnits = true;
+  param island = true;
+
+  let run = units * unitWidth;
+  let depth = 600mm;
+  let top = 40mm;
+  let plinth = 100mm;
+
+  component bar(l) {
+    part rod = cylinder(6mm, l, 20) color #c9a25f material(1, 0.3) rotate(0deg, 0deg, 90deg);
+  }
+  component base(w, h, d, front) {
+    part plinthBoard = box(w, plinth, d - 60mm) color #2c3331 at(0mm, plinth / 2, -30mm);
+    part body = box(w, h - plinth, d - 22mm) color #e9e4da at(0mm, (h + plinth) / 2, -11mm);
+    part door = box(w - 4mm, h - plinth - 4mm, 20mm) chamfer(2mm) color front at(0mm, (h + plinth) / 2, d / 2 - 10mm);
+    instance pull = bar(w * 0.4) at(0mm, h - 60mm, d / 2 + 14mm);
+  }
+
+  part floor = box(max(run, 2400mm) + 1200mm, 40mm, 3200mm) color #c8b294 at(0mm, -20mm, 1300mm);
+  part wall = box(max(run, 2400mm) + 1200mm, 2400mm, 60mm) color #f1eee7 at(0mm, 1200mm, -330mm);
+
+  repeat row(i, units) {
+    instance unit = base(unitWidth, counter - top, depth, #5f7d6c)
+      at((i - (units - 1) / 2) * unitWidth, 0mm, 0mm);
+  }
+  part worktop = box(run + 20mm, top, depth + 30mm) chamfer(3mm) color #f7f5f0 material(0, 0.25) at(0mm, counter - top / 2, 15mm);
+
+  if upper (wallUnits) {
+    repeat row2(k, units) {
+      part cupboard = box(unitWidth - 4mm, 640mm, 340mm) chamfer(2mm) color if(mod(k, 2) == 0, #5f7d6c, #d9cdb8)
+        at((k - (units - 1) / 2) * unitWidth, counter + 820mm, -130mm);
+    }
+  }
+  if middle (island) {
+    let wide = min(run, 2400mm);
+    part core = box(wide - 300mm, counter - top, 700mm) color #8a5f3c at(0mm, (counter - top) / 2, 1700mm);
+    part slab = box(wide, top, 900mm) chamfer(3mm) color #f7f5f0 material(0, 0.25) at(0mm, counter - top / 2, 1750mm);
+    repeat stools(s, max(1, floor(wide / 700mm))) {
+      group stool at((s - (max(1, floor(wide / 700mm)) - 1) / 2) * 620mm, 0mm, 2450mm) {
+        part foot = cylinder(190mm, 16mm, 40) color #2c3331 material(1, 0.45) at(0mm, 8mm, 0mm);
+        part stem = cylinder(22mm, 620mm, 24) color #2c3331 material(1, 0.45) at(0mm, 326mm, 0mm);
+        part seat = cylinder(180mm, 44mm, 40) fillet(12mm, 4) color #b98352 at(0mm, 658mm, 0mm);
+      }
+    }
+  }
+}

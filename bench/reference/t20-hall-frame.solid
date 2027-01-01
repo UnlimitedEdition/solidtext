@@ -1,0 +1,15 @@
+solidtext 0.4;
+scene Model {
+  param bays = 3;
+  repeat frames(i, bays + 1) {
+    group cross at(0mm, 0mm, 4000mm * i) {
+      part west = box(200mm, 3000mm, 200mm) color #884433 at(-3900mm, 1500mm, 0mm);
+      part east = box(200mm, 3000mm, 200mm) color #884433 at(3900mm, 1500mm, 0mm);
+      part beam = box(8000mm, 300mm, 200mm) color #884433 at(0mm, 3150mm, 0mm);
+    }
+  }
+  repeat eaves(j, 2) {
+    part eave = box(100mm, 100mm, 4000mm * bays) color #666666
+      at(3900mm * (2 * j - 1), 3350mm, 2000mm * bays);
+  }
+}

@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="author" content="Milan Tošić">
+<title>Solidtext editor: 3D models from a few lines of code</title>
+<meta name="description" content="Write a 3D model as short text, change it with sliders and download it as GLB or STL. Runs in your browser, with no account and no upload.">
+<meta name="theme-color" content="#10222b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230b6652' d='M16 2l12 7v14l-12 7-12-7V9z'/%3E%3Cpath fill='%23bfe3d8' d='M16 2l12 7-12 7L4 9z'/%3E%3C/svg%3E">
+<style>:root{--ink:#10222b;--soft:#4a5d66;--paper:#e6ecee;--sheet:#fbfcfc;--line:#b9c6cb;--ok:#0b6652;--bad:#b3340a;--dark:#10222b;
+--head:"Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow",Arial,sans-serif;--body:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;--mono:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--body);overflow-wrap:anywhere}
+header,main,footer{width:min(100% - clamp(20px,2.4vw,56px),2400px);margin-inline:auto}
+header{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;padding:10px 0}
+h1{font:700 26px/1 var(--head);margin:0}h1 span{font-size:16px;font-weight:600;color:var(--ok)}
+h2{font:600 20px/1.2 var(--head);margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pick{display:flex;gap:8px;align-items:center}
+button,select,input{font:600 16px/1.2 var(--body);color:var(--ink)}
+button,select{min-height:44px;padding:8px 14px;border:1px solid var(--ink);background:var(--sheet);border-radius:3px;cursor:pointer;max-width:100%}
+button:hover{background:#dde5e8}button.main{background:var(--dark);color:#fff}button.main:hover{background:#22404d}
+button:disabled{background:#d5dee1;color:#56666d;border-color:#8b9aa1;cursor:default}
+:focus-visible{outline:3px solid #0a6fb8;outline-offset:2px}
+.app{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.pane{background:var(--sheet);border:1px solid var(--line);min-width:0;display:flex;flex-direction:column}
+.stage{position:relative;height:min(58vh,520px);min-height:260px;background:linear-gradient(#f4f8f9,#d3dfe3);flex:1 1 auto}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#nogl{padding:16px;margin:0}
+.views{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}.views button{pointer-events:auto;min-width:44px;padding:8px 10px}
+#picked{margin:0;padding:10px 14px;min-height:45px;border-top:1px solid var(--line);font-family:var(--mono)}
+dl{display:flex;flex-wrap:wrap;gap:6px 24px;margin:0;padding:10px 14px;border-top:1px solid var(--line)}dl div{display:flex;gap:8px}dt{color:var(--soft)}dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.get{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
+.list summary{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;justify-content:space-between;padding:12px 14px;cursor:pointer;min-height:44px}.list summary h2::before{content:"+";display:inline-block;width:1em}.list[open] summary h2::before{content:"−"}#total{font-weight:600}
+.scroll{overflow:auto;max-height:420px;border-top:1px solid var(--line)}table{border-collapse:collapse;width:100%;overflow-wrap:normal}th,td{text-align:left;padding:8px 14px;border-bottom:1px solid var(--line);vertical-align:top}thead th{position:sticky;top:0;background:var(--sheet)}tbody th{font-weight:600}td:nth-child(2),td:nth-child(4),td:nth-child(5),th:nth-child(2),th:nth-child(4),th:nth-child(5){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}td:nth-child(3){min-width:190px}
+.list .get{margin:0;align-items:center}.controls{padding:14px;gap:12px}#params{display:grid;gap:14px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));align-content:start}
+.field .top{display:flex;justify-content:space-between;align-items:center;gap:10px}.field input[type=number]{width:112px;min-height:44px;padding:6px 8px;border:1px solid var(--soft);border-radius:3px;background:#fff;text-align:right}
+.field .unit{color:var(--soft);width:34px}.field .value{display:flex;gap:6px;align-items:center;flex:none}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ok)}
+.check{display:flex;align-items:center;gap:12px;min-height:44px}.check input{width:24px;height:24px;accent-color:var(--ok)}
+.title{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px}
+.tag{font-weight:600}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}
+.editor{display:flex;background:var(--dark);min-height:340px;height:52vh;flex:1 1 auto;min-width:0}
+#lines,#code{font:16px/24px var(--mono);padding:12px 0;margin:0;tab-size:2}
+#lines{color:#9db2ba;text-align:right;min-width:52px;padding-right:10px;overflow:hidden;user-select:none;white-space:pre;flex:none}#lines .bad{background:#b3340a;color:#fff}
+#code{flex:1 1 auto;min-width:0;border:0;background:transparent;color:#e4edf0;resize:none;overflow:auto;white-space:pre;overflow-wrap:normal;padding-right:12px}#code:focus-visible{outline-offset:-3px;outline-color:#7cc4ff}
+#message{padding:12px 14px;min-height:98px}#message p{margin:0 0 6px}#message .bad{color:var(--bad);font-weight:600}#message button{margin-top:4px}
+.about{display:grid;gap:24px 40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));padding:clamp(28px,4vw,56px) 0}.about p{max-width:65ch;margin:8px 0 0}
+footer{border-top:2px solid var(--ink);padding:16px 0 32px;color:var(--soft)}footer p{margin:0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:12px 18px;border-radius:3px;max-width:calc(100% - 32px);width:max-content}#toast:empty{display:none}
+.skip{position:absolute;left:12px;top:-80px;background:#fff;padding:12px;z-index:2}.skip:focus{top:12px}
+noscript p{padding:20px}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto auto}.source{grid-column:1;grid-row:1/3}.model{grid-column:2}.controls{grid-column:2}.app{grid-template-rows:auto auto auto}.list{grid-column:1/-1}}
+@media(min-width:1400px){.app{grid-template-columns:minmax(440px,1fr) minmax(0,1.5fr) minmax(280px,330px);grid-template-rows:minmax(600px,calc(100dvh - 170px)) auto}.source{grid-row:1}.model{grid-column:2;grid-row:1}.controls{grid-column:3;grid-row:1;overflow:auto}.list{grid-row:2}.stage{height:auto}.editor{height:auto;min-height:0}}
+</style>
+</head>
+<body>
+<a class="skip" href="#code">Skip to the code</a>
+<header>
+  <h1>Solidtext <span>alpha</span></h1>
+  <div class="bar">
+    <label class="pick"><span>Example</span> <select id="example"></select></label>
+    <button type="button" id="open">Open</button>
+    <button type="button" id="save">Save</button>
+    <button type="button" id="share">Copy link</button>
+    <button type="button" id="guide">Copy guide for AI</button>
+    <input type="file" id="file" accept=".solid,.geo64,.txt,text/plain" hidden>
+  </div>
+</header>
+<main>
+  <section class="app" aria-label="Editor">
+    <div class="pane model">
+      <div class="stage">
+        <canvas id="view" role="img" aria-label="3D model" tabindex="0"></canvas>
+        <p id="nogl" hidden>This browser has no WebGL 2, so the picture is missing. Checks and downloads still work.</p>
+        <div class="views" role="group" aria-label="View">
+          <button type="button" data-view="fit">Fit</button><button type="button" data-view="front">Front</button><button type="button" data-view="side">Side</button><button type="button" data-view="top">Top</button><button type="button" id="closer" aria-label="Zoom in">+</button><button type="button" id="farther" aria-label="Zoom out">−</button>
+        </div>
+      </div>
+      <p id="picked" role="status"></p>
+      <dl id="facts"></dl>
+      <div class="get"><button type="button" class="main" id="glb">Download GLB</button><button type="button" class="main" id="stl">Download STL</button></div>
+    </div>
+    <details class="pane list" id="list">
+      <summary><h2>Parts list</h2> <span id="total"></span></summary>
+      <div class="scroll" tabindex="0" role="region" aria-label="Parts list"><table><thead><tr><th scope="col">Part</th><th scope="col">Qty</th><th scope="col">Dimensions, mm</th><th scope="col">Pipe, mm</th><th scope="col">Mass, kg</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <p class="get"><button type="button" id="csv">Download CSV</button> <span id="unweighed"></span></p>
+    </details>
+    <div class="pane controls">
+      <h2>Parameters</h2>
+      <div id="params"></div>
+    </div>
+    <div class="pane source">
+      <div class="title"><h2><label for="code">Code</label></h2><span id="state" class="tag"></span></div>
+      <div class="editor"><div id="lines" aria-hidden="true"></div><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
+      <div id="message" role="status"></div>
+    </div>
+  </section>
+  <section class="about" aria-labelledby="h-what">
+    <div><h2 id="h-what">What this is</h2><p>Solidtext is a small language for 3D models. You describe shapes, sizes and repeats, and it builds closed solids. Mistakes such as a hole that runs past an edge are refused with the line number and a suggested repair.</p></div>
+    <div><h2>Use it with an AI assistant</h2><p>Press <b>Copy guide for AI</b>, paste it into your assistant and describe what you need. Paste the answer into the code box. Solidtext cannot run scripts or reach the network, so code from someone else can only describe a shape.</p></div>
+    <div><h2>What to do with the file</h2><p>GLB goes into websites, Blender and game engines. STL goes into 3D printing software, in millimetres with Y up. Overlapping parts are not merged in the STL file.</p></div>
+    <div><h2>Your data</h2><p>There is no account, no cookie and no upload. Your draft is kept only in this browser. A copied link contains the whole model in the part after the # sign, so anyone with the link can see it.</p><p><button type="button" id="forget">Delete my draft</button></p></div>
+  </section>
+</main>
+<footer><p>© 2027 Milan Tošić. Alpha version: the language can still change, so keep a copy of your code.</p></footer>
+<noscript><p>The editor needs JavaScript.</p></noscript>
+<div id="toast" role="status"></div>
+<script type="module">var Ot=Object.freeze({box:"box(width, height, depth)",cylinder:"cylinder(radius, height, segments)",tube:"tube(outerRadius, innerRadius, height, segments)",extrude:"extrude(height, x1, z1, x2, z2, x3, z3, ...)",lathe:"lathe(segments, radius1, y1, radius2, y2, ...)",loft:"loft(segments, height, bottomRadius, topRadius, twist, layers)",sphere:"sphere(radius, segments)",cone:"cone(bottomRadius, topRadius, height, segments)",pipe:"pipe(outerRadius, innerRadius, bendRadius, segments, x1, y1, z1, x2, y2, z2, ...)",hole:"hole(radius, x, z, segments)",holes:"holes(i, count)(radius, x, z, segments)",chamfer:"chamfer(size)",fillet:"fillet(size, steps)",material:"material(metalness, roughness), or with opacity as a third value in 0.6",glow:"glow(strength)",density:"density(kilogramsPerCubicMetre)",at:"at(x, y, z)",rotate:"rotate(x, y, z)",spin:"spin(x, y, z)"}),re=e=>Object.hasOwn(Ot,e)?"Write "+Ot[e]+".":void 0;function Pt(e,t){if(e==="length"&&t==="scalar")return"Add a unit, for example 10mm.";if(e==="angle"&&t==="scalar")return"Add a unit, for example 90deg.";if(e==="scalar"&&t==="length")return"Remove the unit, or divide by 1mm.";if(e==="scalar"&&t==="angle")return"Remove the unit, or divide by 1deg.";if(e==="color")return"Write a color as #rrggbb.";if(e==="bool")return"Compare two values, for example count > 2, or use true or false."}var _t=["hole","holes","chamfer","fillet","color","material","glow","density","at","rotate","spin"],Lt="Clauses come in this order: shape, holes or edge, color, material, glow, density, at, rotate, spin.";function Ft(e,t,n){if(e==="color")return _t.includes(t.raw)?Lt:"Every part needs a color, for example: color #c9ced2";if(e===";")return _t.includes(t.raw)?Lt:"End the statement with ';'"+(n&&n.line<t.line?" on line "+n.line+".":".");if(e==="scene")return"Start with: solidtext 0.5; scene Name { ... }"}function Xn(e,t){let n=Array.from({length:t.length+1},(o,r)=>r);for(let o=1;o<=e.length;o++){let r=[o];for(let i=1;i<=t.length;i++)r[i]=Math.min(r[i-1]+1,n[i]+1,n[i-1]+(e[o-1]===t[i-1]?0:1));n=r}return n[t.length]}function tt(e,t){let n=e.length<4?1:2,o=e.toLowerCase(),r;for(let i of t){let a=Xn(o,i.toLowerCase());a<=n&&(!r||a<r.d)&&(r={d:a,candidate:i})}return r&&"Did you mean "+r.candidate+"?"}var zt=Math.PI,_e=Object.freeze({sin:Object.freeze({input:"angle",apply:e=>Math.sin(e*(Math.PI/180))}),cos:Object.freeze({input:"angle",apply:e=>Math.cos(e*(Math.PI/180))}),sqrt:Object.freeze({input:"scalar",apply:Math.sqrt})}),Vn=Object.freeze(["scalar","length","angle"]),le=(e,t,n=Vn,o)=>Object.freeze({arity:e,apply:t,kinds:n,output:o}),Ee=Object.freeze({min:le(2,Math.min),max:le(2,Math.max),mod:le(2,(e,t)=>{let n=e%t;return n!==0&&n<0!=t<0?n+t:n}),abs:le(1,Math.abs),floor:le(1,Math.floor,["scalar"]),ceil:le(1,Math.ceil,["scalar"]),round:le(1,Math.round,["scalar"]),atan2:le(2,(e,t)=>Math.atan2(e,t)*(180/Math.PI),["scalar","length"],"angle"),tan:le(1,e=>Math.tan(e*(Math.PI/180)),["angle"],"scalar")});var ot={mm:["length",1],cm:["length",10],m:["length",1e3],deg:["angle",1],rad:["angle",180/Math.PI]},Be={box:["length","length","length"],cylinder:["length","length","scalar"],tube:["length","length","length","scalar"],extrude:null,lathe:null,loft:["scalar","length","length","length","angle","scalar"],asset:["scalar","angle"]},Ye={sphere:["length","scalar"],cone:["length","length","length","scalar"]},rt={chamfer:["length"],fillet:["length","scalar"]},Dt=["box","cylinder"],jt=[["+",5],["-",5],["*",6],["/",6]],Ht=["<","<=",">",">=","==","!="],$n=new Map([...jt,["or",1],["and",2],...Ht.map(e=>[e,4])]),Wn=new Map(jt),Ct=3,Zn=7,Kn=new Set(["solidtext","scene","param","let","fn","part","group","repeat","at","rotate","spin","color","pi",...Object.keys(ot),...Object.keys(_e),...Object.keys(Be)]),it=["0.2","0.3","0.4","0.5","0.6"],qe={steps:1e5,calls:32768,parts:512},st={steps:3e6,calls:5e5,parts:2e4},ie=qe,Jn={"0.6":["glow","pipe","density"],"0.3":["component","instance","assetPart"],"0.4":["hole","holes","material"],"0.5":["true","false","if","else","not","and","or",...Object.keys(Ye),...Object.keys(rt),...Object.keys(Ee)]},Ut=["box","cylinder","extrude"],Re=64,j=(e,t)=>it.indexOf(e)>=it.indexOf(t),Qn=(e,t)=>Kn.has(t)||Object.entries(Jn).some(([n,o])=>j(e,n)&&o.includes(t)),nt={line:1,column:1};function k(e,t,n,o){let{line:r,column:i}=e;throw Object.assign(new SyntaxError(n),{code:t,line:r,column:i},o?{hint:o}:{})}function eo(e){typeof e!="string"&&k(nt,"SOURCE","Expected a source string."),(e.length>32768||new TextEncoder().encode(e).length>32768)&&k(nt,"LIMIT","Source exceeds 32768 UTF-8 bytes."),e.isWellFormed()||k(nt,"SOURCE","Unpaired Unicode surrogate.");let t=[],n=/[ \t]+|\/\/[^\r\n]*|\r\n?|\n|[A-Za-z][A-Za-z0-9_]*|[0-9]+(?:\.[0-9]+)?[A-Za-z0-9_]*|#[A-Za-z0-9_]*|[<>=!]=|[{}=(),;+\-*/<>]/y,o=0,r=1,i=1;for(;o<e.length;){let a=n.exec(e);a||k({line:r,column:i},"TOKEN","Unexpected character.");let m=a[0],s=m[0];if(s==="\r"||s===`
+`)r++,i=1;else{if(s!==" "&&s!=="	"&&!m.startsWith("//")){let l={raw:m,start:o,end:n.lastIndex,line:r,column:i,type:"symbol"};if(/[A-Za-z]/.test(s))l.type="word",m.length>40&&k(l,"NAME","Identifier exceeds 40 characters.");else if(/[0-9]/.test(s)){l.type="number";let h=/^[0-9]+(?:\.[0-9]+)?/.exec(m)[0],c=m.slice(h.length);c&&!Object.hasOwn(ot,c)&&k(l,"NUMBER","Invalid decimal literal or unit suffix.");let[u,f]=c?ot[c]:["scalar",1],d=Number(h)*f;(!Number.isFinite(d)||d===0&&/[1-9]/.test(h))&&k(l,"NUMBER","Literal outside finite numeric range."),l.quantity={kind:u,value:d}}else s==="#"&&(l.type="color",/^#[0-9a-fA-F]{6}$/.test(m)||k(l,"COLOR","Expected six hex digits after #."));t.length>=16384&&k(l,"LIMIT","More than 16384 tokens."),t.push(l)}i+=m.length}o=n.lastIndex}return t.push({type:"end",raw:"",start:o,end:o,line:r,column:i}),t}var ke=class{constructor(t){this.parent=t,this.dialect=t?.dialect??"0.2",this.names=new Map}find(t){for(let n=this;n;n=n.parent)if(n.names.has(t))return n.names.get(t)}visible(t){let n=[...Object.keys(_e),...t?Object.keys(Ee):[]];for(let o=this;o;o=o.parent)for(let[r,{type:i}]of o.names)["value","argument","function"].includes(i)&&n.push(r);return n}bind(t,n,o){let r=t.raw;!(n==="object"&&Object.hasOwn(Ee,r))&&Qn(this.dialect,r)&&k(t,"NAME","Reserved name "+r+"."),this.find(r)&&k(t,"NAME","Duplicate or shadowed name "+r+".");let a={name:r,type:n,index:o};return this.names.set(r,a),a}};function ge(e=0,t=0,n=0){return{steps:e,calls:t,parts:n}}function F(e,t,n,o=1){t.steps+=n.steps*o,t.calls+=n.calls*o,t.parts+=n.parts*o,t.steps>ie.steps&&k(e,"LIMIT","More than "+ie.steps+" evaluation steps."),t.calls>ie.calls&&k(e,"LIMIT","More than "+ie.calls+" function calls."),t.parts>ie.parts&&k(e,"LIMIT","More than "+ie.parts+" parts.",ie===qe?"Dialect 0.6 allows up to "+st.parts+" parts.":void 0)}function to(e,t,n){let o=e.raw;if(o==="assetPart"&&j(n,"0.3"))return t!==1&&t!==3&&k(e,"ARITY","assetPart expects 1 or 3 arguments."),t===1?["scalar"]:["scalar","scalar","angle"];if(o==="pipe"&&j(n,"0.6")){let h=(t-4)/3;return(!Number.isInteger(h)||h<2||h>40)&&k(e,"ARITY","pipe expects 4 arguments followed by 2 to 40 points.",re(o)),["length","length","length","scalar",...Array(t-4).fill("length")]}let r=j(n,"0.5")&&Object.hasOwn(Ye,o);!r&&!Object.hasOwn(Be,o)&&k(e,"SHAPE","Unknown operation "+o+".",tt(o,[...Object.keys(Be),...j(n,"0.5")?Object.keys(Ye):[],...j(n,"0.6")?["pipe"]:[]]));let i=r?Ye[o]:Be[o];if(i)return t!==i.length&&k(e,"ARITY",o+" expects "+i.length+" arguments.",re(o)),i;let a=(t-1)/2,[m,s]=o==="extrude"?[3,128]:[2,64];(!Number.isInteger(a)||a<m||a>s)&&k(e,"ARITY",o+" expects one argument followed by "+m+" to "+s+" pairs.",re(o));let l=Array(t).fill("length");return o==="lathe"&&(l[0]="scalar"),l}var at=class{constructor(t){this.source=t,this.tokens=eo(t),this.position=0,this.nodes=0}get next(){return this.tokens[this.position]}accept(t){if(this.next.raw===t)return this.tokens[this.position++]}expect(t){return this.accept(t)??k(this.next,"SYNTAX","Expected '"+t+"'.",Ft(t,this.next,this.tokens[this.position-1]))}take(t){return this.next.type!==t&&k(this.next,"SYNTAX","Expected "+t+"."),this.tokens[this.position++]}node(t){++this.nodes>8192&&k(t,"LIMIT","More than 8192 syntax nodes.")}parse(){this.next.raw==="geo64"?this.position++:this.expect("solidtext");let t=this.next;it.includes(t.raw)||k(t,"SYNTAX","Expected supported profile 0.2, 0.3, 0.4, 0.5 or 0.6."),ie=j(t.raw,"0.6")?st:qe,this.position++,this.dialect=t.raw,this.expect(";"),["param","let","fn","component","part","group","repeat","instance","if"].includes(this.next.raw)&&k(this.next,"SYNTAX","Expected 'scene'. Move '"+this.next.raw+"' inside scene Name { ... }."),this.expect("scene");let n=new ke;n.dialect=this.dialect;let o=this.take("word"),r=n.bind(o,"object").name,i=this.block(n,0);return this.take("end"),{scene:r,body:i,token:o}}block(t,n){n>32&&k(this.next,"LIMIT","More than 32 nested blocks."),this.node(this.expect("{"));let o=[],r=ge();for(;!this.accept("}");){let i=this.statement(t,n),{token:a,type:m,transforms:s,args:l,expression:h,body:c,colorExpression:u}=i,f=ge(1,m==="instance"?1:0,m==="part"?1:0);h&&F(a,f,h.cost),u&&F(a,f,u.cost);for(let d of l??[])F(a,f,d.cost);for(let d of i.material??[])F(a,f,d.cost);for(let d of i.glow??[])F(a,f,d.cost);for(let d of i.density??[])F(a,f,d.cost);for(let d of i.edge?.args??[])F(a,f,d.cost);for(let d of i.drills??[]){d.count&&F(a,f,d.count.cost),d.cost=ge(1);for(let p of d.args)F(a,d.cost,p.cost);d.paid=d.count?.type==="literal"?Yt(d.count,d.count.quantity):1,F(a,f,d.cost,d.paid)}for(let d of Object.values(s??{}))for(let p of d)F(a,f,p.cost);if(i.local=f,F(a,r,f),m==="repeat"){let d=h.type==="literal"?Bt(h,h.quantity):1;F(a,r,ge(d)),F(a,r,c.cost,d)}else m==="group"?F(a,r,c.cost):m==="instance"&&F(a,r,i.component.body.cost);o.push(i)}return{statements:o,cost:r}}statement(t,n){let o=this.next,r=o.raw;!(j(this.dialect,"0.3")&&["component","instance"].includes(r)||j(this.dialect,"0.5")&&r==="if")&&!["param","fn","let","group","repeat","part"].includes(r)&&k(o,"SYNTAX","Expected a statement or closing brace."),this.node(this.take("word")),n&&(r==="param"||r==="fn"||r==="component")&&k(o,"SCOPE",r+" is only allowed at scene level.");let a=this.take("word");if(r==="param"||r==="let"){let w=t.bind(a,"pending");this.expect("=");let y,T;if(r==="param"){let S=this.next.start,N=this.boolean(),O=N?.quantity;if(!N){let Y=this.accept("-")??this.accept("+");N=this.take("number");let{value:V,kind:W}=N.quantity;O={kind:W,value:Y?.raw==="-"&&V?-V:V}}let _=N.end;y=this.makeExpr("literal",N,[],{quantity:O}),T={raw:this.source.slice(S,_),start:S,end:_}}else y=this.expression(t);return this.expect(";"),w.type="value",{token:o,type:r,binding:w,expression:y,range:T}}let m=new ke(t);if(r==="component"){let w=t.bind(a,"pending");if(w.parameters=[],this.expect("("),!this.accept(")")){do w.parameters.length>=32&&k(this.next,"LIMIT","Component accepts at most 32 parameters."),w.parameters.push(m.bind(this.take("word"),"value"));while(this.accept(","));this.expect(")")}return w.body=this.block(m,n+1),w.type="component",{token:o,type:r}}if(r==="fn"){let w=t.bind(a,"pending");if(this.expect("("),w.arity=0,!this.accept(")")){do m.bind(this.take("word"),"argument",w.arity++);while(this.accept(","));this.expect(")")}return this.expect("="),w.body=this.expression(m),this.expect(";"),w.type="function",{token:o,type:r}}let s=t.bind(a,"object").name;if(r==="instance"){this.expect("=");let w=this.take("word"),y=t.find(w.raw);(!y||y.type==="pending")&&k(w,"NAME","Unknown, forward or recursive component "+w.raw+"."),y.type!=="component"&&k(w,"TYPE",w.raw+" is not a component.");let T=this.args(t);T.length!==y.parameters.length&&k(w,"ARITY",w.raw+" expects "+y.parameters.length+" arguments.");let S=this.transforms(t);return this.expect(";"),{token:o,type:r,label:s,component:y,args:T,transforms:S}}if(r==="repeat"){this.expect("(");let w=m.bind(this.take("word"),"value");this.expect(",");let y=this.expression(t);this.expect(")");let T=this.block(m,n+1);return{token:o,type:r,label:s,binding:w,expression:y,body:T}}if(r==="if"){this.expect("(");let w=this.expression(t);this.expect(")");let y=this.block(m,n+1),T=this.accept("else")?this.block(new ke(t),n+1):null;return{token:o,type:r,label:s,expression:w,body:y,otherwise:T}}if(r==="group"){let w=this.transforms(t),y=this.block(m,n+1);return{token:o,type:r,label:s,transforms:w,body:y}}this.expect("=");let l=this.take("word"),h=this.args(t),c=to(l,h.length,this.dialect),u=this.drills(t,l),f=this.edge(t,l,u);this.expect("color");let d=j(this.dialect,"0.3")?this.expression(t):null,p=d?null:this.take("color").raw,g=null,M=j(this.dialect,"0.4")&&this.accept("material");if(M){g=this.args(t);let w=j(this.dialect,"0.6")&&g.length===3;g.length!==2&&!w&&k(M,"ARITY","material expects metalness and roughness.",re("material"))}let A=null,E=j(this.dialect,"0.6")&&this.accept("glow");E&&(A=this.args(t),A.length!==1&&k(E,"ARITY","glow expects 1 argument.",re("glow")));let x=null,v=j(this.dialect,"0.6")&&this.accept("density");v&&(x=this.args(t),x.length!==1&&k(v,"ARITY","density expects 1 argument.",re("density")));let b=this.transforms(t);return this.expect(";"),{token:o,type:r,label:s,op:l.raw,args:h,kinds:c,drills:u,edge:f,material:g,glow:A,density:x,color:p,colorExpression:d,transforms:b}}drills(t,n){if(!j(this.dialect,"0.4"))return null;let o=[];for(;this.next.raw==="hole"||this.next.raw==="holes";){let r=this.take("word");Ut.includes(n.raw)||k(r,"SHAPE","Holes require "+Ut.join(", ")+"."),o.length>=Re&&k(r,"LIMIT","More than "+Re+" hole clauses."),this.node(r);let i={token:r,binding:null,count:null},a=t;r.raw==="holes"&&(this.expect("("),a=new ke(t),i.binding=a.bind(this.take("word"),"value"),this.expect(","),i.count=this.expression(t),this.expect(")")),i.args=this.args(a),i.args.length!==4&&k(r,"ARITY",r.raw+" expects radius, x, z and segments.",re(r.raw)),o.push(i)}return o.length?o:null}edge(t,n,o){if(!j(this.dialect,"0.5")||!Object.hasOwn(rt,this.next.raw))return null;let r=this.take("word"),i=rt[r.raw];Dt.includes(n.raw)||k(r,"SHAPE",r.raw+" requires "+Dt.join(" or ")+"."),o&&k(r,"SHAPE",r.raw+" cannot be combined with holes.");let a=this.args(t);return a.length!==i.length&&k(r,"ARITY",r.raw+" expects "+i.length+" arguments.",re(r.raw)),(this.next.raw==="hole"||this.next.raw==="holes")&&k(this.next,"SHAPE",r.raw+" cannot be combined with holes."),{args:a,kinds:i}}boolean(){if(!j(this.dialect,"0.5")||this.next.raw!=="true"&&this.next.raw!=="false")return;let t=this.take("word");return{...t,quantity:{kind:"bool",value:t.raw==="true"}}}transforms(t){let n={};for(let o of["at","rotate","spin"]){let r=this.accept(o);r&&(n[o]=this.args(t),n[o].length!==3&&k(r,"ARITY",o+" expects three arguments.",re(o)))}return n}args(t,n=1){this.expect("(");let o=[];if(!this.accept(")")){do o.push(this.expression(t,n));while(this.accept(","));this.expect(")")}return o}makeExpr(t,n,o,r={}){this.node(n);let i=r.fn?.body,a=ge(1,t==="call"?1:0),m=1,s=0,l=1;for(let h of o)m=Math.max(m,h.height+1),s=Math.max(s,h.frames),l=Math.max(l,h.evalDepth+1),F(n,a,h.cost);return t==="call"&&(s=1+Math.max(s,i?.frames??0),i&&(l=Math.max(l,i.evalDepth+1),F(n,a,i.cost))),m>64&&k(n,"LIMIT","Expression tree exceeds depth 64."),s>32&&k(n,"LIMIT","Function call depth exceeds 32."),l>256&&k(n,"LIMIT","Expanded expression depth exceeds 256."),{type:t,token:n,children:o,cost:a,height:m,frames:s,evalDepth:l,...r}}expression(t,n=1,o=0){let r=this.next;n>64&&k(r,"LIMIT","Expression nesting exceeds 64.");let i,a=j(this.dialect,"0.5"),m=this.boolean();if(m)i=this.makeExpr("literal",r,[],{quantity:m.quantity});else if(a&&this.accept("not"))o>Ct&&k(r,"SYNTAX","Parenthesize 'not' here."),i=this.makeExpr("not",r,[this.expression(t,n+1,Ct)]);else if(a&&this.accept("if")){let h=this.args(t,n+1);h.length!==3&&k(r,"ARITY","if expects a condition and two values."),i=this.makeExpr("if",r,h)}else if(this.accept("-"))i=this.makeExpr("negative",r,[this.expression(t,n+1,Zn)]);else if(this.accept("("))i=this.expression(t,n+1),this.expect(")");else if(r.type==="number")i=this.makeExpr("literal",this.take("number"),[],{quantity:r.quantity});else if(r.type==="color"&&j(this.dialect,"0.3"))this.take("color"),i=this.makeExpr("literal",r,[],{quantity:{kind:"color",value:r.raw}});else if(this.accept("pi"))i=this.makeExpr("literal",r,[],{quantity:{kind:"scalar",value:zt}});else{let h=this.take("word").raw,c=Object.hasOwn(_e,h)?_e[h]:void 0,u=a&&Object.hasOwn(Ee,h)?Ee[h]:void 0,f=t.find(h);if(!f&&!c&&!u&&k(r,"NAME","Unknown or forward reference "+h+".",tt(h,t.visible(a))),f?.type==="pending"&&k(r,"NAME","Recursive definition of "+h+"."),c||u||f.type==="function"){let d=this.args(t,n+1),p=c?1:u?u.arity:f.arity;d.length!==p&&k(r,"ARITY",h+" expects "+p+" arguments."),i=this.makeExpr("call",r,d,{fn:f,math:c,builtin:u})}else(f.type==="object"||f.type==="component")&&k(r,"TYPE",h+" is not numeric."),i=this.makeExpr("value",r,[],{binding:f})}let s=a?$n:Wn,l=!1;for(;;){let h=this.next,c=s.get(h.raw)??-1;if(c<o)return i;let u=Ht.includes(h.raw);u&&l&&k(h,"SYNTAX","Comparisons cannot be chained."),l=u,this.position++;let f=this.expression(t,n+1,c+1),d=u?"compare":h.raw==="and"||h.raw==="or"?"logic":"binary";i=this.makeExpr(d,h,[i,f])}}};function Z(e,t,n){return t.kind!==n&&k(e.token,"TYPE","Expected "+n+", received "+t.kind+".",Pt(n,t.kind)),t.value}function Bt(e,t){let n=Z(e,t,"scalar");return(!Number.isInteger(n)||n<1||n>256)&&k(e.token,"COUNT","Repeat count must be an integer from 1 to 256."),n}function Yt(e,t){let n=Z(e,t,"scalar");return(!Number.isInteger(n)||n<1||n>Re)&&k(e.token,"COUNT","Hole count must be an integer from 1 to "+Re+"."),n}function no(e,t,n){let o=[];for(let{token:r,binding:i,count:a,args:m,cost:s,paid:l}of e.drills){let h=a?Yt(a,z(a,t)):1;o.length+h>Re&&k(r,"LIMIT","More than "+Re+" holes in one part."),F(r,n,s,h-l);for(let c=0;c<h;c++)i&&t.set(i,{kind:"scalar",value:c}),o.push(m.map((u,f)=>Z(u,z(u,t),f===3?"scalar":"length")))}return o}function Gt(e,t){return e.map(n=>{let o=Z(n,z(n,t),"scalar");return(o<0||o>1)&&k(n.token,"RANGE","Metalness, roughness, opacity and glow range from 0 to 1."),o})}function Ae(e,t,n){return Number.isFinite(n)||k(e,"NUMBER","Non-finite arithmetic result."),{kind:t,value:n===0?0:n}}function oo(e,t,n){switch((t.kind==="color"||n.kind==="color")&&k(e,"TYPE","Colors do not support arithmetic."),(t.kind==="bool"||n.kind==="bool")&&k(e,"TYPE","Booleans do not support arithmetic."),e.raw){case"+":case"-":return t.kind!==n.kind&&k(e,"TYPE","Addition and subtraction require matching units."),Ae(e,t.kind,e.raw==="+"?t.value+n.value:t.value-n.value);case"*":return t.kind!=="scalar"&&n.kind!=="scalar"&&k(e,"TYPE","One factor must be scalar."),Ae(e,t.kind==="scalar"?n.kind:t.kind,t.value*n.value);case"/":return n.value===0&&k(e,"ZERO","Division by zero."),n.kind!=="scalar"&&t.kind!==n.kind&&k(e,"TYPE","Incompatible dimensions for division."),Ae(e,n.kind==="scalar"?t.kind:"scalar",t.value/n.value)}}function ro(e,t,n){let o=e.raw;t.kind!==n.kind&&k(e,"TYPE","Comparison requires matching kinds.");let r=t.value,i=n.value;return o==="=="||o==="!="?(t.kind==="color"&&(r=r.toLowerCase(),i=i.toLowerCase()),{kind:"bool",value:r===i==(o==="==")}):((t.kind==="color"||t.kind==="bool")&&k(e,"TYPE","Only numeric kinds can be ordered."),{kind:"bool",value:o==="<"?r<i:o==="<="?r<=i:o===">"?r>i:r>=i})}function io(e,t){let{token:n,children:o,builtin:r}=e,i=t[0].kind;r.kinds.includes(i)||k(o[0].token,"TYPE",n.raw+" does not accept "+i+".");let a=t.map((m,s)=>Z(o[s],m,i));return n.raw==="mod"&&a[1]===0&&k(n,"ZERO","Modulo by zero."),Ae(n,r.output??i,r.apply(...a))}function z(e,t,n){let{token:o,children:r,binding:i}=e;switch(e.type){case"literal":return e.quantity;case"value":return i.type==="argument"?n[i.index]:t.get(i);case"negative":{let a=z(r[0],t,n);return a.kind==="color"&&k(o,"TYPE","Colors cannot be negated."),a.kind==="bool"&&k(o,"TYPE","Booleans cannot be negated; use not."),Ae(o,a.kind,-a.value)}case"binary":return oo(o,z(r[0],t,n),z(r[1],t,n));case"compare":return ro(o,z(r[0],t,n),z(r[1],t,n));case"not":return{kind:"bool",value:!Z(r[0],z(r[0],t,n),"bool")};case"logic":{let a=s=>Z(s,z(s,t,n),"bool"),m=a(r[0]);return{kind:"bool",value:m===(o.raw==="or")?m:a(r[1])}}case"if":{let a=Z(r[0],z(r[0],t,n),"bool")?1:2;return z(r[a],t,n)}case"call":{let a=r.map(m=>z(m,t,n));if(e.builtin)return io(e,a);if(e.math){let m=Z(r[0],a[0],e.math.input);return o.raw==="sqrt"&&m<0&&k(o,"NUMBER","Negative square root."),Ae(o,"scalar",e.math.apply(m))}return z(e.fn.body,t,a)}}}function ao(e,t){let n={at:[0,0,0],rotate:[0,0,0],spin:[0,0,0]};for(let[o,r]of Object.entries(e))n[o]=r.map(i=>{let a=Z(i,z(i,t),o==="at"?"length":"angle");return o==="at"&&Math.abs(a)>1e5&&k(i.token,"RANGE","Translation exceeds ±100000 mm."),a});return n}function so(e){let t=[],n=[],o=new Map,r=ge();function i(m,s,l,h=0){h>32&&k(e.token,"LIMIT","Expanded component/block depth exceeds 32.");for(let c of m.statements){let{token:u,type:f,binding:d,expression:p}=c;if(F(u,r,c.local),f==="fn"||f==="component")continue;if(f==="let"||f==="param"){let b=z(p,o);o.set(d,b),f==="param"&&t.push({name:d.name,...b,...c.range});continue}let g=s+"/"+c.label;if(f==="repeat"){let b=Bt(p,z(p,o));F(u,r,ge(b)),F(u,{...r},c.body.cost,b);for(let w=0;w<b;++w)o.set(d,{kind:"scalar",value:w}),i(c.body,g+"["+w+"]",l,h+1);continue}if(f==="if"){let b=Z(p,z(p,o),"bool")?c.body:c.otherwise;b&&(F(u,{...r},b.cost),i(b,g,l,h+1));continue}let M=ao(c.transforms,o);if(f==="group"){i(c.body,g,[...l,M],h+1);continue}if(f==="instance"){let b=c.args.map(w=>z(w,o));F(u,{...r},c.component.body.cost);for(let w=0;w<b.length;w++)o.set(c.component.parameters[w],b[w]);i(c.component.body,g,[...l,M],h+1);continue}let A=c.args.map((b,w)=>Z(b,z(b,o),c.kinds[w]));c.op==="assetPart"&&A.length===1&&A.push(0,0);let E=l.map(b=>({at:[...b.at],rotate:[...b.rotate],spin:[...b.spin]}));E.push(M);let x=c.colorExpression?Z(c.colorExpression,z(c.colorExpression,o),"color"):c.color,v={id:g,op:c.op,args:A,color:x,transforms:E,line:u.line,column:u.column};if(c.drills&&(v.holes=no(c,o,r)),c.edge){let[b,w=1]=c.edge.args.map((y,T)=>Z(y,z(y,o),c.edge.kinds[T]));v.edge=[b,w]}if(c.material&&(v.material=Gt(c.material,o)),c.glow&&([v.glow]=Gt(c.glow,o)),c.density){let[b]=c.density;v.density=Z(b,z(b,o),"scalar"),v.density>0&&v.density<=25e3||k(b.token,"RANGE","Density is in kg/m3, above 0 and at most 25000.","Steel is about 7850, aluminium 2700, oak 700.")}n.push(v)}}i(e.body,e.scene,[]),n.length||k(e.token,"EMPTY","Scene must produce at least one part.");let a={version:2,scene:e.scene,params:t,parts:n};return ie===st&&(a.scale="large"),a}function Le(e){return ie=qe,so(new at(e).parse())}function R(e,t){throw Object.assign(new Error(t),{code:e})}function te(e,t){(e>4e4||t>7e4)&&R("G_LIMIT","A mesh may contain at most 40000 vertices and 70000 triangles.")}function mo(e){let t=[1/0,1/0,1/0],n=[-1/0,-1/0,-1/0],o=new Array(e.length),r=new Set,i=new Set;for(let a=0;a<e.length;a++){let m=e[a];(!Array.isArray(m)||m.length!==3)&&R("G_MESH","Each vertex needs exactly three coordinates.");let s=new Array(3);for(let c=0;c<3;c++){let u=m[c];(!Number.isFinite(u)||Math.abs(u)>1e5)&&R("G_RANGE","Vertex coordinates must be finite and within ±100000 mm."),t[c]=Math.min(t[c],u),n[c]=Math.max(n[c],u),s[c]=Math.fround(u)}let l=m.join(","),h=s.join(",");r.has(l)&&R("G_MESH","Duplicate vertex position."),i.has(h)&&R("G_PRECISION","Vertices coincide at binary32 precision."),r.add(l),i.add(h),o[a]=s}return{bounds:[t,n],rounded:o}}function qt(e){return{origin:e,sum:0,correction:0,scale:0}}function Xt(e,t,n,o,r){let i=t[0]-e[0],a=t[1]-e[1],m=t[2]-e[2],s=n[0]-e[0],l=n[1]-e[1],h=n[2]-e[2],c=a*h-m*l,u=m*s-i*h,f=i*l-a*s,d=Math.abs(a*h)+Math.abs(m*l),p=Math.abs(m*s)+Math.abs(i*h),g=Math.abs(i*l)+Math.abs(a*s);Math.abs(c)+Math.abs(u)+Math.abs(f)<=16*Number.EPSILON*(d+p+g)&&R(r,"Degenerate or numerically unresolved triangle.");let M=e[0]-o.origin[0],A=e[1]-o.origin[1],E=e[2]-o.origin[2],x=M*c+A*u+E*f-o.correction,v=o.sum+x;return o.correction=v-o.sum-x,o.sum=v,o.scale+=Math.abs(M)*d+Math.abs(A)*p+Math.abs(E)*g,[c,u,f]}function Vt(e,t){e.sum>64*Number.EPSILON*e.scale||R(t,"Expected positive, numerically resolved signed volume and outward winding.")}function $t(e){return e%3===2?e-2:e+1}function lo(e,t,n){for(let o=0;o<e.length;o++){let r=e[o];r===-1&&R("G_MESH","Unreferenced vertex.");let i=0,a=r;do a=$t(n[a]),i++;while(a!==r&&i<t[o]);(a!==r||i!==t[o])&&R("G_MESH","Non-manifold vertex with a disconnected link.")}}function co(e){let t=e.length/3,n=new Int32Array(t),o=new Uint8Array(t);o[0]=1;let r=1;for(let i=0;i<r;i++){let a=3*n[i];for(let m=a;m<a+3;m++){let s=Math.floor(e[m]/3);o[s]||(o[s]=1,n[r++]=s)}}r!==t&&R("G_MESH","Disconnected surface components.")}function Wt(e){let t=e?.positions,n=e?.indices;(!Array.isArray(t)||!Array.isArray(n))&&R("G_MESH","A mesh requires position and index arrays.");let o=t.length,r=n.length/3;te(o,r),(o<4||r<4||!Number.isInteger(r))&&R("G_MESH","Expected a closed surface with complete triangles.");let{bounds:i,rounded:a}=mo(t),m=qt(t[0]),s=qt(a[0]),l=new Int32Array(o).fill(-1),h=new Uint32Array(o),c=new Int32Array(n.length).fill(-1),u=new Map,f=new Set;for(let d=0;d<n.length;d+=3){for(let y=d;y<d+3;y++){let T=n[y];(!Number.isInteger(T)||T<0||T>=o)&&R("G_MESH","Triangle index outside the vertex array.")}let p=n[d],g=n[d+1],M=n[d+2],A=Math.min(p,g,M),E=Math.max(p,g,M),x=p+g+M-A-E;(x===A||x===E)&&R("G_MESH","Triangle repeats a vertex.");let v=(A*o+x)*o+E;f.has(v)&&R("G_MESH","Duplicate triangle."),f.add(v);let b=Xt(t[p],t[g],t[M],m,"G_MESH"),w=Xt(a[p],a[g],a[M],s,"G_PRECISION");b[0]*w[0]+b[1]*w[1]+b[2]*w[2]>0||R("G_PRECISION","A face changes orientation at binary32 precision.");for(let y=d;y<d+3;y++){let T=n[y],S=n[$t(y)];l[T]=y,h[T]++;let N=Math.min(T,S)*o+Math.max(T,S),O=u.get(N);O===void 0?u.set(N,y):(c[O]!==-1&&R("G_MESH","Edge has more than two incident faces."),n[O]===T&&R("G_MESH","Adjacent faces have inconsistent winding."),c[y]=O,c[O]=y)}}return u.size*2!==n.length&&R("G_MESH","Open boundary edge."),lo(l,h,c),co(c),Vt(m,"G_MESH"),Vt(s,"G_PRECISION"),{bounds:i,volume:m.sum/6,edges:u.size,chi:o-u.size+r}}function ho(e){if(e.every(([r,i])=>Number.isInteger(r)&&Number.isInteger(i)))return e;let t=new DataView(new ArrayBuffer(8)),n=2046;return e.map(r=>r.map(i=>{if(i===0)return null;t.setFloat64(0,Math.abs(i));let a=t.getUint16(0)>>>4,m=Math.max(1,a),s=t.getBigUint64(0)&(1n<<52n)-1n,l=a===0?s:s+(1n<<52n);return n=Math.min(m,n),[i<0?-l:l,m]})).map(r=>r.map(i=>i?i[0]<<BigInt(i[1]-n):0n))}function ce(e,t,n){let o=(t[0]-e[0])*(n[1]-e[1])-(n[0]-e[0])*(t[1]-e[1]);return o>0?1:o<0?-1:0}function Xe(e,t,n,o){return e<n&&e<o&&t<n&&t<o||e>n&&e>o&&t>n&&t>o}function fo(e,t,n,o){return Xe(e[0],t[0],n[0],o[0])||Xe(e[1],t[1],n[1],o[1])?!1:ce(e,t,n)*ce(e,t,o)<=0&&ce(n,o,e)*ce(n,o,t)<=0}function Zt(e,t){let n=e.length;new Set(e.map(a=>a.join(","))).size!==n&&R(t,"Repeated profile vertex. The loop closes implicitly.");let r=ho(e),i=r[0][0]-r[0][0];for(let a=0;a<n;a++){let m=r[(a+n-1)%n],s=r[a],l=r[(a+1)%n];i+=s[0]*l[1]-l[0]*s[1],ce(m,s,l)===0&&(Xe(s[0],s[0],m[0],l[0])||Xe(s[1],s[1],m[1],l[1]))&&R(t,"Overlapping consecutive profile edges.");for(let h=a+2;h<n;h++)a===0&&h===n-1||fo(s,l,r[h],r[(h+1)%n])&&R(t,"Profile edges cross or touch.")}return i>0||i<0||R(t,"Zero-area profile."),{p:r,clockwise:i<0}}function uo(e,t,n,o,r){if(ce(e[n],e[o],e[r])<=0)return!1;for(let i of t)if(!(i===n||i===o||i===r)&&ce(e[n],e[o],e[i])>=0&&ce(e[o],e[r],e[i])>=0&&ce(e[r],e[n],e[i])>=0)return!1;return!0}function Kt(e){let{p:t,clockwise:n}=Zt(e,"G_PROFILE"),o=e.map(([m,s])=>[Math.fround(m),Math.fround(s)]);Zt(o,"G_PRECISION").clockwise!==n&&R("G_PRECISION","Profile winding changes at binary32 precision.");let r=Array.from({length:t.length},(m,s)=>s);n&&r.reverse();let i=r.slice(),a=[];for(;i.length>=3;){let m=i.length;for(let s=0;s<m;s++){let l=i[(s+m-1)%m],h=i[s],c=i[(s+1)%m];if(uo(t,i,l,h,c)){a.push([l,h,c]),i.splice(s,1);break}}i.length===m&&R("G_PROFILE","Cannot triangulate the simple profile.")}return{loop:r,triangles:a}}var Qt=(e,t)=>e.map((n,o)=>n-t[o]),Q=(e,t,n=1)=>e.map((o,r)=>o+n*t[r]),be=(e,t)=>e[0]*t[0]+e[1]*t[1]+e[2]*t[2],Pe=(e,t)=>[e[1]*t[2]-e[2]*t[1],e[2]*t[0]-e[0]*t[2],e[0]*t[1]-e[1]*t[0]],Te=e=>{let t=Math.hypot(...e);return e.map(n=>n/t)},po=e=>Math.floor(e*100)/100;function Ve(e,t){let n=Object.assign(new Error(e),{code:"G_RANGE"});throw t?Object.assign(n,{hint:t}):n}function Jt(e,t,n){let o=Pe(t,n),r=be(t,n);return Te(Q(Q(e.map(i=>i*r),Pe(o,e)),o,be(o,e)/(1+r)))}function en(e,t,n,o,r){let i=[],a=[];for(let x=1;x<r.length;x++){let v=Qt(r[x],r[x-1]),b=Math.hypot(...v);b>0||Ve("Path points "+(x-1)+" and "+x+" coincide."),i.push(b),a.push(v.map(w=>w/b))}n>0&&n<=e&&Ve("The bend radius must be larger than the pipe radius.","Use a bend radius above "+e+"mm, or 0 for a mitred corner.");let m=[],s=[0];for(let x=1;x<a.length;x++){let v=a[x-1],b=a[x],w=Math.atan2(Math.hypot(...Pe(v,b)),be(v,b));w>Math.PI*170/180&&Ve("The path turns back on itself at point "+x+"."),m.push(w),s.push(w<1e-9?0:(n||e)*Math.tan(w/2))}s.push(0),i.forEach((x,v)=>{let b=s[v]+s[v+1];if(b<x)return;let w=n?po(n*x/b-.005):0;Ve("The leg from point "+v+" to point "+(v+1)+" is too short for its corners.",w>e?"A bend radius of at most "+w+"mm fits here, or make the leg longer.":"Make this leg longer than "+Math.ceil(b)+"mm.")});let l=a[0],h=l.map(Math.abs).indexOf(Math.min(...l.map(Math.abs))),c=Te(Q([0,1,2].map(x=>+(x===h)),l,-l[h])),u=[],f=(x,v,b=null)=>u.push({center:x,direction:v,u:c,plane:b});f(r[0],l);for(let x=1;x<a.length;x++){let v=a[x-1],b=a[x],w=m[x-1];if(w<1e-9)continue;if(!n){f(r[x],v,Te(Q(v,b))),c=Jt(c,v,b);continue}let y=Te(Q(b,v,-be(v,b))),T=Q(r[x],v,-s[x]),S=Q(T,y,n),N=c,O=Math.max(2,Math.ceil(o*w/(2*Math.PI)));for(let _=0;_<=O;_++){let Y=w*_/O,V=Math.sin(Y),W=Math.cos(Y),D=_===O?b:Te(Q(v.map(K=>K*W),y,V));c=_?Jt(N,v,D):N,f(Q(Q(S,y,-n*W),v,n*V),D)}}f(r.at(-1),a.at(-1));let d=u.length*(t?2:1),p=d*o+(t?0:2);te(p,2*d*o);let g=[],M=[],A=({center:x,direction:v,u:b,plane:w},y)=>{let T=Pe(b,v);for(let S=0;S<o;S++){let N=2*Math.PI*S/o,O=Q(b.map(_=>_*y*Math.cos(N)),T,y*Math.sin(N));w&&(O=Q(O,v,-be(O,w)/be(v,w))),g.push(Q(x,O))}},E=(x,v)=>{for(let b=0;b<o;b++){let w=(b+1)%o;M.push(x+b,v+b,v+w,x+b,v+w,x+w)}};for(let x of u)A(x,e);if(t)for(let x of[...u].reverse())A(x,t);for(let x=1;x<d;x++)E((x-1)*o,x*o);if(t)E((d-1)*o,0);else{let x=(d-1)*o,v=d*o;g.push([...r[0]],[...r.at(-1)]);for(let b=0;b<o;b++){let w=(b+1)%o;M.push(v,b,w,v+1,x+w,x+b)}}return{positions:g,indices:M}}function mt(e){let[t,n,o,r,...i]=e;return(i.length<6||i.length>120||i.length%3)&&R("G_ARGUMENT","A pipe path needs 2 to 40 points."),[t,n,o,r,Array.from({length:i.length/3},(a,m)=>i.slice(3*m,3*m+3))]}function lt(e){let[,,t,,n]=mt(e),o=[],r=0,i=null;for(let a=1;a<n.length;a++){let m=Qt(n[a],n[a-1]),s=Te(m);if(r+=Math.hypot(...m),i){let l=Math.atan2(Math.hypot(...Pe(i,s)),be(i,s));l>=1e-9&&(o.push(l*180/Math.PI),r+=t*(l-2*Math.tan(l/2)))}i=s}return{length:r,bends:o}}var go=33306690738754716e-32,tn=new DataView(new ArrayBuffer(8));function bo(e){tn.setFloat64(0,e);let t=tn.getBigUint64(0),n=Number(t>>52n&2047n),o=(t&(1n<<52n)-1n)+(n?1n<<52n:0n);return[t>>63n?-o:o,Math.max(1,n)]}function xo(e,t,n){let o=[...e,...t,...n].map(bo),r=Math.min(...o.map(u=>u[0]?u[1]:2047)),[i,a,m,s,l,h]=o.map(([u,f])=>u?u<<BigInt(f-r):0n),c=(m-i)*(h-a)-(l-i)*(s-a);return c>0n?1:c<0n?-1:0}function U(e,t,n){let o=(e[0]-n[0])*(t[1]-n[1]),r=(e[1]-n[1])*(t[0]-n[0]),i=o-r,a=go*(Math.abs(o)+Math.abs(r));return i>a&&i>1e-290?1:-i>a&&-i>1e-290?-1:xo(e,t,n)}var xe=Object.freeze({holes:64,points:2048}),nn=(e,t,n,o)=>e<n&&e<o&&t<n&&t<o||e>n&&e>o&&t>n&&t>o;function an(e,t,n,o){return nn(e[0],t[0],n[0],o[0])||nn(e[1],t[1],n[1],o[1])?!1:U(e,t,n)*U(e,t,o)<=0&&U(n,o,e)*U(n,o,t)<=0}function yo(e,t){let n=e.length,o=0;for(let a=1;a<n;a++)(e[a][1]<e[o][1]||e[a][1]===e[o][1]&&e[a][0]<e[o][0])&&(o=a);let r=U(e[(o+n-1)%n],e[o],e[(o+1)%n]);if(r)return r;let i=0;for(let a=0;a<n;a++){let m=e[a],s=e[(a+1)%n];i+=(m[0]-e[0][0])*(s[1]-e[0][1])-(s[0]-e[0][0])*(m[1]-e[0][1])}return i||R(t,"Zero-area profile."),Math.sign(i)}function on(e,t){let n=!1;for(let o=0,r=e.length-1;o<e.length;r=o++){let i=e[r],a=e[o];if(i[1]>t[1]!=a[1]>t[1]){let m=U(i,a,t);(a[1]>i[1]?m>0:m<0)&&(n=!n)}}return n}function rn(e,t){let n=[];e.forEach((o,r)=>o.forEach((i,a)=>{n.push({a:i,b:o[(a+1)%o.length],c:r,i:a,n:o.length})}));for(let o=0;o<n.length;o++){let r=n[o];for(let i=o+1;i<n.length;i++){let a=n[i];r.c===a.c&&(a.i===r.i+1||r.i===0&&a.i===a.n-1)||an(r.a,r.b,a.a,a.b)&&R(t,r.c===a.c?"Profile edges cross or touch.":r.c===0?"Hole "+(a.c-1)+" crosses or touches the outer contour.":"Holes "+(r.c-1)+" and "+(a.c-1)+" cross or touch.")}}for(let o=1;o<e.length;o++){on(e[0],e[o][0])||R(t,"Hole "+(o-1)+" lies outside the outer contour.");for(let r=1;r<e.length;r++)o!==r&&on(e[r],e[o][0])&&R(t,"Hole "+(o-1)+" lies inside hole "+(r-1)+".")}return e.map(o=>yo(o,t))}function wo(e,t,n,o){let r=t.length,i=e[t[(n+r-1)%r]],a=e[t[n]],m=e[t[(n+1)%r]],s=U(i,a,o)>0,l=U(a,m,o)>0;return U(i,a,m)>=0?s&&l:s||l}function vo(e,t,n){let o=(a,m)=>{let s=l=>{for(let h=0;h<l.length;h++){let c=l[h],u=l[(h+1)%l.length];if(c===a||c===m||u===a||u===m){let f=c===a||c===m?c:u,d=f===c?u:c,p=f===a?m:a;if(d!==p&&U(e[f],e[p],e[d])===0&&(e[d][0]-e[f][0])*(e[p][0]-e[f][0])+(e[d][1]-e[f][1])*(e[p][1]-e[f][1])>0)return!1;continue}if(an(e[a],e[m],e[c],e[u]))return!1}return!0};return s(t)&&n.every(s)},r=({k:a,h:m,m:s})=>{if(!wo(e,t,a,e[n[m][s]])||!o(t[a],n[m][s]))return null;let l=n[m],h=[...l.slice(s),...l.slice(0,s+1),t[a]];return{loop:[...t.slice(0,a+1),...h,...t.slice(a+1)],holes:n.filter((c,u)=>u!==m)}},i=[];for(let a=0;a<n.length;a++)for(let m=0;m<n[a].length;m++){let s=e[n[a][m]],l=null;for(let h=0;h<t.length;h++){let c=Math.hypot(e[t[h]][0]-s[0],e[t[h]][1]-s[1]);(!l||c<l.d)&&(l={d:c,k:h,h:a,m})}i.push(l)}i.sort((a,m)=>a.d-m.d||a.h-m.h||a.m-m.m);for(let a of i){let m=r(a);if(m)return m}for(let a=0;a<n.length;a++)for(let m=0;m<n[a].length;m++)for(let s=0;s<t.length;s++){let l=r({k:s,h:a,m});if(l)return l}R("G_PROFILE","Cannot connect a hole to the outer contour.")}function Mo(e,t){let n=t.length,o=t.map((c,u)=>(u+1)%n),r=t.map((c,u)=>(u+n-1)%n),i=c=>e[t[c]],a=t.map((c,u)=>U(i(r[u]),i(u),i(o[u]))<=0),m=[],s=n,l=0,h=0;for(;s>3;){let c=r[l],u=o[l],f=!a[l];if(f){let d=i(c),p=i(l),g=i(u),M=Math.min(d[0],p[0],g[0]),A=Math.max(d[0],p[0],g[0]),E=Math.min(d[1],p[1],g[1]),x=Math.max(d[1],p[1],g[1]);for(let v=o[u];v!==c;v=o[v]){if(!a[v]||t[v]===t[c]||t[v]===t[l]||t[v]===t[u])continue;let b=i(v);if(!(b[0]<M||b[0]>A||b[1]<E||b[1]>x)&&U(d,p,b)>=0&&U(p,g,b)>=0&&U(g,d,b)>=0){f=!1;break}}}f?(m.push([t[c],t[l],t[u]]),o[c]=u,r[u]=c,s--,h=0,a[c]=U(i(r[c]),i(c),i(u))<=0,a[u]=U(i(c),i(u),i(o[u]))<=0,l=o[u]):(l=u,++h>s&&R("G_PROFILE","Cannot triangulate the perforated profile."))}return U(i(r[l]),i(l),i(o[l]))<=0&&R("G_PROFILE","Cannot triangulate the perforated profile."),m.push([t[r[l]],t[l],t[o[l]]]),m}function Eo(e,t){let n=new Map,o=e.length,r=(s,l)=>s*o+l;t.forEach((s,l)=>{for(let h=0;h<3;h++)n.set(r(s[h],s[(h+1)%3]),l)});let i=(s,l,h)=>{let c=e[l][0]-e[s][0],u=e[l][1]-e[s][1],f=e[h][0]-e[s][0],d=e[h][1]-e[s][1];return Math.atan2(Math.abs(c*d-u*f),c*f+u*d)},a=[...n.keys()],m=40*t.length+1e3;for(;a.length&&m-- >0;){let s=a.pop(),l=Math.floor(s/o),h=s%o,c=n.get(s),u=n.get(r(h,l));if(c===void 0||u===void 0)continue;let f=t[c].find(p=>p!==l&&p!==h),d=t[u].find(p=>p!==l&&p!==h);if(!(f===d||n.has(r(f,d))||n.has(r(d,f)))&&i(f,l,h)+i(d,l,h)>Math.PI+1e-9&&!(U(e[f],e[l],e[d])<=0||U(e[d],e[h],e[f])<=0)){n.delete(s),n.delete(r(h,l)),t[c]=[f,l,d],t[u]=[d,h,f];for(let p of[c,u])for(let g=0;g<3;g++){let M=r(t[p][g],t[p][(g+1)%3]);n.set(M,p),g!==2&&a.push(M)}}}return t}function sn(e,t,n){let o=[t,...n],r=o.reduce((f,d)=>f+d.length,0);r>xe.points&&R("G_LIMIT","A perforated profile may contain at most "+xe.points+" points."),te(2*r,4*r+4*n.length-4);let i=rn(o,"G_PROFILE"),a=rn(o.map(f=>f.map(d=>d.map(Math.fround))),"G_PRECISION");i.some((f,d)=>f!==a[d])&&R("G_PRECISION","Profile winding changes at binary32 precision.");let m=o.flat(),s=0,l=o.map((f,d)=>{let p=f.map((g,M)=>s+M);return s+=f.length,i[d]===(d?-1:1)?p:p.reverse()}),h={loop:l[0],holes:l.slice(1)};for(;h.holes.length;)h=vo(m,h.loop,h.holes);let c=[],u=[];for(let f of[-e/2,e/2])for(let[d,p]of m)c.push([d,f,p]);for(let[f,d,p]of Eo(m,Mo(m,h.loop)))u.push(f,d,p,p+r,d+r,f+r);for(let f of l)for(let d=0;d<f.length;d++){let p=f[d],g=f[(d+1)%f.length];u.push(p,p+r,g+r,p,g+r,g)}return{positions:c,indices:u}}function ct(e){return Array.from({length:e+1},(t,n)=>Math.sin(n/e*(Math.PI/2)))}function ko(e,t,n,o,r){let[i,a,m]=e[n],s=e[o],l=e[r],h=s[0]-i,c=s[1]-a,u=s[2]-m,f=l[0]-i,d=l[1]-a,p=l[2]-m;i*(c*p-u*d)+a*(u*f-h*p)+m*(h*d-c*f)>0?t.push(n,o,r):t.push(n,r,o)}function mn(e,t,n){let o=(n+1)*(n+2)/2,r=8*o;te(r,2*r-4);let i=ct(n),a=e.map(d=>d/2),m=[],s=[],l=(d,p,g)=>d*o+p*(n+1)-p*(p-1)/2+g;for(let d=0;d<8;d++)for(let p=0;p<=n;p++)for(let g=0;p+g<=n;g++){let M=[i[p],i[g],i[n-p-g]],A=p&&g&&p+g<n?Math.hypot(...M):1;m.push(M.map((E,x)=>(d>>x&1?1:-1)*(a[x]-t*(1-E/A))))}let h=(d,p,g)=>ko(m,s,d,p,g),c=(d,p,g,M)=>{h(d,p,g),h(d,g,M)};for(let d=0;d<8;d++)for(let p=0;p<n;p++)for(let g=0;p+g<n;g++)h(l(d,p,g),l(d,p+1,g),l(d,p,g+1)),p+g<n-1&&h(l(d,p+1,g),l(d,p+1,g+1),l(d,p,g+1));let u=[d=>[0,d],d=>[d,0],d=>[d,n-d]];for(let d=0;d<3;d++)for(let p=0;p<8;p++){if(p>>d&1)continue;let g=p|1<<d;for(let M=0;M<n;M++){let A=u[d](M),E=u[d](M+1);c(l(p,...A),l(g,...A),l(g,...E),l(p,...E))}}let f=[[n,0],[0,n],[0,0]];for(let d=0;d<3;d++){let p=1<<(d+1)%3,g=1<<(d+2)%3;for(let M of[0,1<<d])c(...[M,M|p,M|p|g,M|g].map(A=>l(A,...f[d])))}return{positions:m,indices:s}}function se(e,t,n=t){(!Array.isArray(e)||e.length<t||e.length>n||(e.length-t)%2)&&R("G_ARGUMENT","Unexpected geometry argument count.");for(let o=0;o<e.length;o++)Number.isFinite(e[o])||R("G_ARGUMENT","Geometry arguments must be finite numbers.")}function ae(e,t,n,o){(!Number.isInteger(e)||e<t||e>n)&&R("G_RANGE",o+" must be an integer from "+t+" to "+n+".")}function q(e,t,n=1e5*2){(e<=0||e>n)&&R("G_RANGE",t+" must be positive and at most "+n+" mm.")}function ln(e,t,n,o,r,i=!1){i?e.push(t,n,r,n,o,r):e.push(t,n,o,t,o,r)}function cn(e,t){let n=t.length;te(2*n,4*n-4);let{loop:o,triangles:r}=Kt(t),i=[],a=[];for(let m of[-e/2,e/2])for(let[s,l]of t)i.push([s,m,l]);for(let[m,s,l]of r)a.push(m,s,l,l+n,s+n,m+n);for(let m=0;m<n;m++){let s=o[m],l=o[(m+1)%n];ln(a,s,s+n,l+n,l)}return{positions:i,indices:a}}function hn(e){se(e,3);let[t,n,o]=e;q(t,"Width"),q(n,"Height"),q(o,"Depth");let r=t/2,i=o/2;return cn(n,[[-r,-i],[r,-i],[r,i],[-r,i]])}function dn(e){se(e,7,257),q(e[0],"Height");let t=[];for(let n=1;n<e.length;n+=2)(Math.abs(e[n])>1e5||Math.abs(e[n+1])>1e5)&&R("G_RANGE","The X,Z profile must be within ±100000 mm."),t.push([e[n],e[n+1]]);return cn(e[0],t)}function Fe(e,t,n,o,r){for(let i=0;i<t;i++){let a=(360*i/t-r)%360;switch(a){case 0:e.push([n,o,0]);break;case 90:case-270:e.push([0,o,n]);break;case 180:case-180:e.push([-n,o,0]);break;case 270:case-90:e.push([0,o,-n]);break;default:{let m=a*Math.PI/180;e.push([n*Math.cos(m),o,n*Math.sin(m)])}}}}function ht(e,t,n,o,r){for(let i=0;i<t;i++){let a=(i+1)%t;ln(e,n+i,o+i,o+a,n+a,r)}}function Ie(e,t,n=!1){let o=e*t.length;if(te(o+(n?0:2),2*o),!n)for(let s=1;s<t.length;s++)Math.fround(t[s][1])<=Math.fround(t[s-1][1])&&R("G_PRECISION","Ring heights must remain distinct at binary32 precision.");let r=[],i=[],a=0;for(let[s,l,h]of t){let c=r.length;Fe(r,e,s,l,h),c&&ht(i,e,c-e,c,h<a),a=h}let m=o-e;if(n)ht(i,e,m,0,!1);else{r.push([0,t[0][1],0],[0,t[t.length-1][1],0]);for(let s=0;s<e;s++){let l=(s+1)%e;i.push(o,s,l,o+1,m+l,m+s)}}return{positions:r,indices:i}}function fn(e){se(e,3);let[t,n,o]=e;return ae(o,3,256,"Segments"),q(t,"Radius",1e5),q(n,"Height"),Ie(o,[[t,-n/2,0],[t,n/2,0]])}function Ao(e){se(e,4);let[t,n,o,r]=e;ae(r,3,256,"Segments"),q(t,"Outer radius",1e5),q(n,"Inner radius",1e5),n>=t&&R("G_RANGE","Inner radius must be smaller than outer radius."),q(o,"Height");let i=o/2;return Ie(r,[[t,-i,0],[t,i,0],[n,i,0],[n,-i,0]],!0)}function Ro(e){se(e,5,129);let t=e[0];ae(t,3,256,"Segments");let n=[];for(let o=1;o<e.length;o+=2){let r=e[o],i=e[o+1];q(r,"Radius",1e5),(Math.abs(i)>1e5||o>1&&i<=e[o-1])&&R("G_RANGE","Lathe Y positions must increase strictly within ±100000 mm."),n.push([r,i,0])}return Ie(t,n)}function To(e){se(e,6);let[t,n,o,r,i,a]=e;ae(t,3,256,"Sides"),ae(a,1,128,"Layers"),q(n,"Height"),q(o,"Bottom radius",1e5),q(r,"Top radius",1e5),Math.abs(i)/a>=180/t&&R("G_RANGE","Loft requires |twist| / layers < 180 degrees / sides.");let m=[];for(let s=0;s<=a;s++){let l=s/a,h=l<.5?o+l*(r-o):r+(1-l)*(o-r);m.push([h,(l-.5)*n,l*i])}return Ie(t,m)}function Io(e){se(e,2);let[t,n]=e;ae(n,8,128,"Segments"),n%2&&R("G_RANGE","Sphere segments must be even."),q(t,"Radius",1e5);let o=n/2,r=n*(o-1)+2;te(r,2*r-4);let i=[];Fe(i,n,t,0,0);let a=[],m=[];for(let c=1;c<o;c++){let[u,,f]=i[Math.min(c,o-c)],d=a.length;Fe(a,n,f,2*c===o?0:2*c<o?-u:u,0),d&&ht(m,n,d-n,d)}let s=a.length,l=s+1,h=s-n;a.push([0,-t,0],[0,t,0]);for(let c=0;c<n;c++){let u=(c+1)%n;m.push(s,c,u,l,h+u,h+c)}return{positions:a,indices:m}}function So(e){se(e,4);let[t,n,o,r]=e;ae(r,3,256,"Segments");for(let c of[t,n])(c<0||c>1e5)&&R("G_RANGE","Cone radii must be from 0 to "+1e5+" mm.");t===0&&n===0&&R("G_RANGE","At least one cone radius must be positive."),q(o,"Height");let i=o/2;if(t>0&&n>0)return Ie(r,[[t,-i,0],[n,i,0]]);te(r+2,2*r);let a=n===0,m=[],s=[];Fe(m,r,a?t:n,a?-i:i,0);let l=r,h=r+1;m.push([0,a?-i:i,0],[0,a?i:-i,0]);for(let c=0;c<r;c++){let u=(c+1)%r;a?s.push(l,c,u,c,h,u):s.push(l,u,c,h,c,u)}return{positions:m,indices:s}}function No(e){(!Array.isArray(e)||!e.every(Number.isFinite))&&R("G_ARGUMENT","Geometry arguments must be finite numbers.");let[t,n,o,r,i]=mt(e);return ae(r,3,128,"Segments"),q(t,"Outer radius",1e5),(n<0||n>=t)&&R("G_RANGE","Inner radius must be 0 for a solid bar, or smaller than the outer radius."),(o<0||o>1e5)&&R("G_RANGE","Bend radius must be 0 or positive."),en(t,n,o,r,i)}function un(e,t){switch(e){case"pipe":return No(t);case"box":return hn(t);case"cylinder":return fn(t);case"tube":return Ao(t);case"extrude":return dn(t);case"lathe":return Ro(t);case"loft":return To(t);case"sphere":return Io(t);case"cone":return So(t);default:R("G_ARGUMENT","Unknown kernel operation.")}}function ye(e){return Wt(e)}function pn(e,t,n=0,o=0){let r=[];return Fe(r,e,t,0,0),r.map(([i,,a])=>[n+i,o+a])}function Oo(e,t){switch(e){case"box":{hn(t);let n=t[0]/2,o=t[2]/2;return[t[1],[[-n,-o],[n,-o],[n,o],[-n,o]]]}case"cylinder":return fn(t),[t[1],pn(t[2],t[0])];case"extrude":return dn(t),[t[0],Array.from({length:(t.length-1)/2},(n,o)=>[t[2*o+1],t[2*o+2]])];default:R("G_ARGUMENT","This operation does not support holes.")}}function _o(e,t,n){(!Array.isArray(n)||n.length<1||n.length>xe.holes)&&R("G_ARGUMENT","Expected 1 to "+xe.holes+" holes.");let o=0;for(let a of n){se(a,4);let[m,s,l,h]=a;q(m,"Hole radius",1e5),(Math.abs(s)>1e5||Math.abs(l)>1e5)&&R("G_RANGE","Hole centers must be within ±100000 mm."),ae(h,3,256,"Hole segments"),(o+=h)>xe.points&&R("G_LIMIT","A perforated profile may contain at most "+xe.points+" points.")}let[r,i]=Oo(e,t);try{return sn(r,i,n.map(([a,m,s,l])=>pn(l,a,m,s)))}catch(a){throw a.code==="G_PROFILE"&&Object.assign(a,Lo(i,n)),a}}function Lo(e,t){let n=(r,i)=>e.reduce((a,[m,s],l)=>{let[h,c]=e[(l+1)%e.length],u=h-m,f=c-s,d=Math.max(0,Math.min(1,((r-m)*u+(i-s)*f)/(u*u+f*f)));return Math.min(a,Math.hypot(r-m-d*u,i-s-d*f))},1/0),o=(r,i)=>e.reduce((a,[m,s],l)=>{let[h,c]=e[(l+1)%e.length];return s>i!=c>i&&r<m+(i-s)*(h-m)/(c-s)?!a:a},!1);for(let r=0;r<t.length;r++){let[i,a,m]=t[r];if(!o(a,m))return{hint:"Move the center of hole "+r+" inside the outline.",fit:{hole:r,radius:0}};let s=Math.min(n(a,m),...t.filter((h,c)=>c!==r).map(h=>Math.hypot(h[1]-a,h[2]-m)-h[0]));if(i<s)continue;let l=Math.floor((s-.005)*100)/100;return l>0?{hint:"Hole "+r+" fits with a radius of at most "+l+"mm, or move it away.",fit:{hole:r,radius:l}}:{hint:"Hole "+r+" has no room here. Move it away from the edge or the other hole.",fit:{hole:r,radius:0}}}return{}}function Po(e,t,n){e!=="box"&&e!=="cylinder"&&R("G_ARGUMENT","This operation does not support edge treatment."),(!Array.isArray(n)||n.length!==2)&&R("G_ARGUMENT","An edge needs a size and a step count."),se(n,2),un(e,t);let[o,r]=n;if(ae(r,1,16,"Edge steps"),o<=0&&R("G_RANGE","Edge size must be positive."),e==="box")return t.some(u=>2*o>=u)&&R("G_RANGE","Twice the edge size must be smaller than width, height and depth."),mn(t,o,r);let[i,a,m]=t;(2*o>=a||o>=i)&&R("G_RANGE","Edge size must be smaller than the radius and half the height.");let s=ct(r),l=a/2,h=s.map((u,f)=>[i-o*(1-u),-l+o*(1-s[r-f]),0]),c=s.map((u,f)=>[i-o*(1-s[r-f]),l-o*(1-u),0]);return Ie(m,[...h,...c])}function gn(e,t,n=null,o=null){n&&o&&R("G_ARGUMENT","Holes and an edge treatment cannot be combined.");let r=o?Po(e,t,o):n?_o(e,t,n):un(e,t);return{mesh:r,stats:ye(r)}}var dt=Object.freeze({parts:512,vertices:16e4,triangles:2e5,revision:Number.MAX_SAFE_INTEGER}),Fo=Object.freeze({...dt,parts:2e4,triangles:4e6}),De=e=>e?.scale==="large"?Fo:dt,ze=e=>Array.isArray(e)&&e.length===3&&e.every(Number.isFinite),zo=1e5,Do=Math.PI*2;function $(e,t,n="K3_PLAN"){return Object.assign(new Error(e),{code:n,line:t?.line||1,column:t?.column||1})}function Ce(e,t){let n=new Array(16);for(let o=0;o<16;o+=4)for(let r=0;r<4;r++)n[o+r]=e[r]*t[o]+e[4+r]*t[o+1]+e[8+r]*t[o+2]+e[12+r]*t[o+3];return n}function ft(e,t){let[n,o,r]=t;return[e[0]*n+e[4]*o+e[8]*r+e[12],e[1]*n+e[5]*o+e[9]*r+e[13],e[2]*n+e[6]*o+e[10]*r+e[14]]}function Co(e,t){let n=(u,f)=>(u+t*e.spin[f])%360*Do/360,[o,r,i]=e.rotate.map(n),a=Math.cos(o),m=Math.sin(o),s=Math.cos(r),l=Math.sin(r),h=Math.cos(i),c=Math.sin(i);return[h*s,c*s,-l,0,h*l*m-c*a,c*l*m+h*a,s*m,0,h*l*a+c*m,c*l*a-h*m,s*a,0,...e.at,1]}function Ue(e,t=0){if(!Number.isFinite(t)||Math.abs(t)>1e9)throw $("Time outside the supported range.",e);let n=null;for(let o of e.transforms){let r=Co(o,t);n=n?Ce(n,r):r}return n}function Uo(e,t){let[n,o]=e,r=ft(t,n.map((m,s)=>(m+o[s])/2)),i=n.map((m,s)=>(o[s]-m)/2),a=r.map((m,s)=>Math.abs(t[s])*i[0]+Math.abs(t[s+4])*i[1]+Math.abs(t[s+8])*i[2]);return[r.map((m,s)=>m-a[s]),r.map((m,s)=>m+a[s])]}function ut(e,t=0){let n=[1/0,1/0,1/0],o=[-1/0,-1/0,-1/0];return{items:e.parts.map(i=>{let a=Ue(i,t),m=Uo(i.stats.bounds,a);for(let s=0;s<3;s++)n[s]=Math.min(n[s],m[0][s]),o[s]=Math.max(o[s],m[1][s]);return{part:i,model:a,bounds:m}}),time:t,bounds:[n,o]}}function Go(e,t,n){if(!e||typeof e.id!="string"||e.id.length>1800||!e.id.startsWith(t+"/")||!/^[A-Za-z][A-Za-z0-9_]*(?:\/[A-Za-z][A-Za-z0-9_]*(?:\[\d+\])?)+$/.test(e.id)||n.has(e.id))throw $("Invalid or duplicate part path.",e);if(n.add(e.id),!/^#[0-9a-f]{6}$/i.test(e.color)||!Array.isArray(e.args)||!e.args.every(Number.isFinite)||e.args.length>257||typeof e.op!="string")throw $("Invalid operation or color.",e);if(e.holes!==void 0&&(!Array.isArray(e.holes)||e.holes.length<1||e.holes.length>64||!e.holes.every(o=>Array.isArray(o)&&o.length===4&&o.every(Number.isFinite))))throw $("Invalid hole list.",e);if(e.edge!==void 0&&(!Array.isArray(e.edge)||e.edge.length!==2||!e.edge.every(Number.isFinite)||e.holes!==void 0||e.op!=="box"&&e.op!=="cylinder"))throw $("Invalid edge treatment.",e);if(e.material!==void 0&&(!Array.isArray(e.material)||![2,3].includes(e.material.length)||!e.material.every(o=>Number.isFinite(o)&&o>=0&&o<=1)))throw $("Invalid surface material.",e);if(e.glow!==void 0&&!(e.glow>=0&&e.glow<=1))throw $("Invalid glow.",e);if(e.density!==void 0&&!(e.density>0&&e.density<=25e3))throw $("Invalid density.",e);if(!Array.isArray(e.transforms)||!e.transforms.length||e.transforms.length>33)throw $("A part needs a bounded local transform stack.",e);for(let o of e.transforms)if(!o||!ze(o.at)||!ze(o.rotate)||!ze(o.spin)||o.at.some(r=>Math.abs(r)>zo)||[...o.rotate,...o.spin].some(r=>Math.abs(r)>1e6))throw $("Transform exceeds the position or angle budget.",e,"K3_RANGE")}var bn=new WeakMap,jo=new WeakSet;function Ho(e){for(let t of e.positions)Object.freeze(t);return Object.freeze(e.positions),Object.freeze(e.indices),Object.freeze(e)}function Bo(e){for(let t of e.bounds)Object.freeze(t);return Object.freeze(e.bounds),Object.freeze(e)}function yn(e,t=null,n=null,o=null,r=null){if(e?.version!==2||!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(e.scene)||!Array.isArray(e.parts)||e.parts.length<1||e.parts.length>De(e).parts||e.scale!==void 0&&e.scale!=="large")throw $("Expected a nonempty, bounded Solidtext plan.");let i=De(e),a=new Set,m=new Map,s=r&&bn.get(r),l=s&&s.assetMesh===t&&s.edit===n&&s.assetCollection===o&&!t&&(!o||jo.has(o))?s.cache:null,h=0,c=0,u=0,f=!1,d=e.parts.map(g=>{Go(g,e.scene,a);let M=JSON.stringify(g.edge?[g.op,g.args,null,g.edge]:g.holes?[g.op,g.args,g.holes]:[g.op,g.args]),A=m.get(M);if(!A){if(A=l?.get(M),!A)try{if(g.op==="assetPart"){let[E,x,v]=g.args;if(g.args.length!==3||!Array.isArray(o)||o.length>512||!Number.isSafeInteger(E)||E<0||E>=o.length||typeof n!="function")throw $("Load a verified local assembly and use a valid resource index.",g,"K3_ASSET");let b=n(o[E],x,v);A={mesh:b,stats:ye(b)}}else if(g.op==="asset"){if(!t||typeof n!="function")throw $("Load a verified local asset first.",g,"K3_ASSET");let E=n(t,...g.args);A={mesh:E,stats:ye(E)}}else A=gn(g.op,g.args,g.holes??null,g.edge??null)}catch(E){throw Object.assign($(E.message,g,E.code||"K3_GEOMETRY"),E.hint?{hint:E.hint}:{},E.fit?{fit:E.fit}:{})}if(h+=A.mesh.positions.length,u+=A.mesh.indices.length/3,h>i.vertices||u>dt.triangles)throw $("Distinct geometry budget exceeded.",g,"K3_LIMIT");Ho(A.mesh),Bo(A.stats),Object.freeze(A),m.set(M,A)}if(c+=A.mesh.indices.length/3,c>i.triangles)throw $("Drawn triangle budget exceeded.",g,"K3_LIMIT");return f||=g.transforms.some(E=>E.spin.some(x=>x!==0)),{...g,mesh:A.mesh,stats:A.stats}}),p={version:2,scene:e.scene,parts:d,vertices:h,triangles:c,uniqueTriangles:u,meshCount:m.size,animated:f};return e.scale&&(p.scale=e.scale),p.bounds=ut(p).bounds,bn.set(p,{assetMesh:t,edit:n,assetCollection:o,cache:m}),p}function xn(e,[t,n,o]){return[e[0]*t+e[1]*n+e[2]*o,e[4]*t+e[5]*n+e[6]*o,e[8]*t+e[9]*n+e[10]*o]}function Yo([e,t],n,o,r){let i=0;for(let a=0;a<3;a++){if(Math.abs(o[a])<1e-14){if(n[a]<e[a]-1e-10||n[a]>t[a]+1e-10)return!1;continue}let m=(e[a]-n[a])/o[a],s=(t[a]-n[a])/o[a];if(i=Math.max(i,Math.min(m,s)),r=Math.min(r,Math.max(m,s)),i>r+1e-9)return!1}return!0}function qo(e,t,n,o,r){let i=t[0]-e[0],a=t[1]-e[1],m=t[2]-e[2],s=n[0]-e[0],l=n[1]-e[1],h=n[2]-e[2],c=r[1]*h-r[2]*l,u=r[2]*s-r[0]*h,f=r[0]*l-r[1]*s,d=i*c+a*u+m*f;if(d<=1e-13*Math.hypot(i,a,m)*Math.hypot(s,l,h))return 1/0;let p=o[0]-e[0],g=o[1]-e[1],M=o[2]-e[2],A=(p*c+g*u+M*f)/d;if(A<-1e-10||A>1+1e-10)return 1/0;let E=g*m-M*a,x=M*i-p*m,v=p*a-g*i,b=(r[0]*E+r[1]*x+r[2]*v)/d;if(b<-1e-10||A+b>1+1e-10)return 1/0;let w=(s*E+l*x+h*v)/d;return w>=0?w:1/0}function wn(e,t,n){if(!ze(t)||!ze(n)||Math.hypot(...n)===0)throw new Error("A finite ray with a nonzero direction is required.");let o=Math.hypot(...n),r=n.map(m=>m/o),i=1/0,a=null;for(let{part:m,model:s,bounds:l}of e.items){if(!Yo(l,t,r,i))continue;let h=xn(s,t.map((d,p)=>d-s[12+p])),c=xn(s,r),{positions:u,indices:f}=m.mesh;for(let d=0;d<f.length;d+=3){let p=qo(u[f[d]],u[f[d+1]],u[f[d+2]],h,c);(p<i-1e-8||Math.abs(p-i)<=1e-8&&m.id<a)&&(i=p,a=m.id)}}return a}var pt=e=>{let t=Math.hypot(...e);return e.map(n=>n/t)},vn=(e,t)=>e[0]*t[0]+e[1]*t[1]+e[2]*t[2],Mn=new WeakMap;function $e(e){let t=Object.isFrozen(e)&&Mn.get(e);if(t)return t;let{positions:n,indices:o}=e,r=[],i=n.map(()=>new Map);for(let m=0;m<o.length;m+=3){let s=[0,1,2].map(f=>n[o[m+f]]),l=[0,1,2].map(f=>pt(s[(f+1)%3].map((d,p)=>d-s[f][p]))),h=s[1].map((f,d)=>f-s[0][d]),c=s[2].map((f,d)=>f-s[0][d]),u=pt([h[1]*c[2]-h[2]*c[1],h[2]*c[0]-h[0]*c[2],h[0]*c[1]-h[1]*c[0]]);r.push(u);for(let f=0;f<3;f++){let d=Math.acos(Math.max(-1,Math.min(1,-vn(l[f],l[(f+2)%3])))),p=u.map(A=>Math.round(A*1e6)).join(),g=i[o[m+f]],M=g.get(p);M?M.angle+=d:g.set(p,{n:u,angle:d})}}let a=o.map((m,s)=>{let l=r[Math.floor(s/3)],h=[0,0,0];for(let{n:c,angle:u}of i[m].values())if(vn(c,l)>.87)for(let f=0;f<3;f++)h[f]+=c[f]*u;return Math.hypot(...h)>0?pt(h):l});return Object.isFrozen(e)&&Mn.set(e,a),a}var En=new WeakMap;function Xo(e,t,n,o){let[r,i]=e;if(o){let c=[0,1,2].filter(p=>p!==t),u=Math.hypot(...c.map(p=>Math.max(Math.abs(r[p]),Math.abs(i[p])))),f=r.slice(),d=i.slice();for(let p of c)f[p]=-u,d[p]=u;return[f,d]}if(n%360===0)return e;let a=n%360*Math.PI/180,m=Math.cos(a),s=Math.sin(a),l=[1/0,1/0,1/0],h=[-1/0,-1/0,-1/0];for(let c=0;c<8;c++){let[u,f,d]=[0,1,2].map(g=>c&1<<g?i[g]:r[g]),p=t===0?[u,f*m-d*s,f*s+d*m]:t===1?[u*m+d*s,f,-u*s+d*m]:[u*m-f*s,u*s+f*m,d];for(let g=0;g<3;g++)l[g]=Math.min(l[g],p[g]),h[g]=Math.max(h[g],p[g])}return[l,h]}function gt(e){if(!e.animated)return e.bounds;let t=En.get(e);if(t)return t;let n=e.bounds[0].slice(),o=e.bounds[1].slice();for(let i of e.parts){if(!i.transforms.some(m=>m.spin.some(s=>s!==0)))continue;let a=i.stats.bounds;for(let m=i.transforms.length-1;m>=0;m--){let s=i.transforms[m];for(let l=0;l<3;l++)a=Xo(a,l,s.rotate[l],s.spin[l]!==0);a=a.map(l=>l.map((h,c)=>h+s.at[c]))}for(let m=0;m<3;m++)n[m]=Math.min(n[m],a[0][m]),o[m]=Math.max(o[m],a[1][m])}for(let i=0;i<3;i++){let a=Math.max(1,Math.abs(n[i]),Math.abs(o[i]))*1e-10;if(n[i]-=a,o[i]+=a,!Number.isFinite(n[i])||!Number.isFinite(o[i]))throw new Error("Invalid animation envelope")}let r=Object.freeze([Object.freeze(n),Object.freeze(o)]);return En.set(e,r),r}var fe=(e,t)=>e[0]*t[0]+e[1]*t[1]+e[2]*t[2];function kn(e,t,n,o,r=1,i=!1){let[a,m]=e,s=a.map((E,x)=>(E+m[x])/2),l=m.map((E,x)=>(E-a[x])/2),h=Math.max(Math.hypot(...l),1e-9),c=[Math.sin(n)*Math.cos(o),Math.sin(o),Math.cos(n)*Math.cos(o)],u=[Math.cos(n),0,-Math.sin(n)],f=[-Math.sin(n)*Math.sin(o),Math.cos(o),-Math.cos(n)*Math.sin(o)],d=h*1.12/r,p=d*Math.max(1,t),g=d*Math.max(1,1/t),M=h*5;if(i){let E=h*1.12/Math.sin(17.5*Math.PI/180),x=E-h*1.02,v=E+h*1.02,b=(v+x)/(v-x),w=-2*v*x/(v-x),y=[];for(let S=0;S<3;S++)y.push(u[S]*E/p,f[S]*E/g,-c[S]*b,-c[S]);let T=E+fe(c,s);return y.push(-fe(u,s)*E/p,-fe(f,s)*E/g,T*b+w,T),{center:s,eye:c,x:u,y:f,w:p,h:g,d:E,m:y,perspective:!0}}let A=[];for(let E=0;E<3;E++)A.push(u[E]/p,f[E]/g,-c[E]/M,0);return A.push(-fe(u,s)/p,-fe(f,s)/g,fe(c,s)/M,1),{center:s,eye:c,x:u,y:f,w:p,h:g,d:M,m:A}}function Vo(e,t,n){return e.perspective?{origin:e.center.map((o,r)=>o+e.eye[r]*e.d),direction:e.eye.map((o,r)=>-o*e.d+e.x[r]*e.w*t+e.y[r]*e.h*n)}:{origin:e.center.map((o,r)=>o+e.x[r]*e.w*t+e.y[r]*e.h*n+e.eye[r]*e.d),direction:e.eye.map(o=>-o)}}var $o=`#version 300 es
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 normal;
+uniform mat4 clip;
+uniform mat4 shadowClip;
+uniform mat3 rotation;
+out vec3 N;
+out vec3 bary;
+out vec3 lightSpace;
+void main() {
+  gl_Position=clip*vec4(pos,1.);
+  N=rotation*normal;
+  lightSpace=(shadowClip*vec4(pos,1.)).xyz*.5+.5;
+  bary=vec3(0.); bary[gl_VertexID%3]=1.;
+}`,bt=`#version 300 es
+precision highp float;
+in vec3 N;
+in vec3 bary;
+in vec3 lightSpace;
+uniform vec3 tint;
+uniform vec3 viewDir;
+uniform vec3 lightDir;
+uniform sampler2D shadowMap;
+uniform float useShadow;
+uniform float wire;
+uniform float highlight;
+uniform vec3 surface; // metalness, roughness, 1 when declared in source
+out vec4 outputColor;
+float occlusion(float nl) {
+  if (useShadow<0.5 || any(lessThan(lightSpace,vec3(0.))) || any(greaterThan(lightSpace,vec3(1.))))return 1.;
+  vec2 stepUV=1./vec2(textureSize(shadowMap,0));
+  float cov=0.;
+  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+    float d=texture(shadowMap,lightSpace.xy+stepUV*vec2(float(i),float(j))).r;
+    cov+=step(lightSpace.z-.00048-.0011*(1.-nl),d);
+  }
+  return .37+.63*cov/9.;
+}
+void main(){
+ vec3 n=normalize(N);
+ float nl=max(0.,dot(n,lightDir));
+ float visibility=occlusion(nl);
+ float edge=1.-max(0.,dot(n,viewDir));
+ vec3 base=pow(tint,vec3(2.2));
+ vec3 h=normalize(lightDir+viewDir);
+ vec3 fill=normalize(vec3(.7,.36,-.55));
+ float sheen=pow(max(0.,dot(n,h)),38.)*.39*visibility;
+ float band=pow(max(0.,dot(n,normalize(viewDir+fill))),16.)*.19;
+ vec3 value=base*(.34+.19*n.y+nl*.79*visibility+.32*max(0.,dot(n,fill)))+
+   vec3(.76,.89,1.)*(sheen+band+.21*pow(edge,3.)) +vec3(.006,.01,.016);
+ if(surface.z>.5){
+   // Preview of declared metalness and roughness under a fixed studio sky.
+   float m=surface.x,r=max(surface.y,.05),a=r*r,a2=a*a;
+   float nv=max(dot(n,viewDir),.001),nh=max(dot(n,h),0.),vh=max(dot(viewDir,h),0.);
+   vec3 f0=mix(vec3(.04),base,m),f=f0+(1.-f0)*pow(1.-vh,5.);
+   float q=nh*nh*(a2-1.)+1.,k=(r+1.)*(r+1.)/8.;
+   float spec=a2/(3.14159*q*q)*.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));
+   vec3 refl=reflect(-viewDir,n);
+   float blur=mix(.04,.9,r);
+   vec3 sky=mix(vec3(.10,.11,.12),vec3(.92,.96,1.),smoothstep(-blur,blur,refl.y-.05));
+   sky+=vec3(.9)*(1.-r)*smoothstep(.72-blur*.5,.80+blur*.2,dot(refl,fill));
+   vec3 fe=f0+(max(vec3(1.-r),f0)-f0)*pow(1.-nv,5.);
+   value=base*(1.-m)*(.36+.17*n.y+nl*.85*visibility+.26*max(0.,dot(n,fill)))
+     +f*min(spec,24.)*nl*visibility*1.4+sky*fe*mix(.55,1.,visibility);
+ }
+ vec3 rgb=pow(max(value,vec3(0.)),vec3(1./2.2));
+ rgb=mix(rgb,vec3(1.,.58,.12),highlight*(.39+.43*edge));
+ vec3 t=smoothstep(vec3(0.),fwidth(bary)*1.05,bary);
+ rgb=mix(vec3(.05,.125,.15),mix(rgb,vec3(.86,.95,.96),.18*wire),mix(1.,min(min(t.x,t.y),t.z),.8*wire));
+ outputColor=vec4(rgb,1.);
+}`,Wo=`#version 300 es
+layout(location=0) in vec3 pos;
+uniform mat4 clip;
+void main(){gl_Position=clip*vec4(pos,1.);}`,An=`#version 300 es
+precision highp float;
+void main(){}`,We=25,Zo=`#version 300 es
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 normal;
+layout(location=2) in mat4 model;
+layout(location=6) in vec4 color;
+layout(location=7) in vec4 look;
+layout(location=8) in float selected;
+uniform mat4 clip;
+uniform mat4 shadowClip;
+out vec3 N;
+out vec3 bary;
+out vec3 lightSpace;
+flat out vec4 tintA;
+flat out vec4 lookA;
+flat out float highlight;
+void main() {
+  vec4 world=model*vec4(pos,1.);
+  gl_Position=clip*world;
+  N=mat3(model)*normal;
+  lightSpace=(shadowClip*world).xyz*.5+.5;
+  bary=vec3(0.); bary[gl_VertexID%3]=1.;
+  tintA=color; lookA=look; highlight=selected;
+}`,Ko=(e,t,n)=>{if(!e.includes(t))throw Error("Shader source changed: "+t);return e.replace(t,n)},Jo=[["uniform vec3 tint;","flat in vec4 tintA;"],["uniform float highlight;","flat in float highlight;"],[/uniform vec3 surface;[^\n]*/.exec(bt)[0],"flat in vec4 lookA;"],["void main(){",`void main(){
+ vec3 tint=tintA.rgb,surface=lookA.xyz;`],[" vec3 rgb=pow(max(value",` value=mix(value,base*1.6,lookA.w);
+ vec3 rgb=pow(max(value`],["outputColor=vec4(rgb,1.);","outputColor=vec4(rgb,mix(tintA.a,1.,.6*highlight));"]].reduce((e,[t,n])=>Ko(e,t,n),bt),Qo=`#version 300 es
+layout(location=0) in vec3 pos;
+layout(location=2) in mat4 model;
+uniform mat4 clip;
+void main(){gl_Position=clip*(model*vec4(pos,1.));}`;function Ze(e,t,n){let o=e.createProgram();if(!o)throw Error("Graphics program allocation failed.");try{for(let[r,i]of[[e.VERTEX_SHADER,t],[e.FRAGMENT_SHADER,n]]){let a=e.createShader(r);if(!a)throw Error("Shader allocation failed.");try{if(e.shaderSource(a,i),e.compileShader(a),!e.getShaderParameter(a,e.COMPILE_STATUS))throw Error(e.getShaderInfoLog(a));e.attachShader(o,a)}finally{e.deleteShader(a)}}if(e.linkProgram(o),!e.getProgramParameter(o,e.LINK_STATUS))throw Error(e.getProgramInfoLog(o));return o}catch(r){throw e.deleteProgram(o),r}}function er(e){let t=$e(e),n=new Float32Array(e.indices.length*6);return e.indices.forEach((o,r)=>{n.set(e.positions[o],r*6),n.set(t[r],r*6+3)}),n}function tr(e,t){let n=er(t),o=e.createVertexArray(),r=e.createBuffer();try{if(!o||!r)throw Error("Graphics memory unavailable.");e.bindVertexArray(o),e.bindBuffer(e.ARRAY_BUFFER,r),e.bufferData(e.ARRAY_BUFFER,n,e.STATIC_DRAW);for(let i=0;i<2;i++)e.enableVertexAttribArray(i),e.vertexAttribPointer(i,3,e.FLOAT,!1,24,i*12);if(e.bindVertexArray(null),e.getError()!==e.NO_ERROR||e.isContextLost())throw Error("Graphics upload failed.");return{vao:o,buffer:r,count:t.indices.length,bytes:n.byteLength}}catch(i){throw e.deleteBuffer(r),e.deleteVertexArray(o),i}}function Ge(e,t,n=null){for(let[o,r]of t)n?.get(o)!==r&&(e.deleteVertexArray(r.vao),e.deleteBuffer(r.buffer));t.clear()}var Ke=class{constructor(t){this.canvas=t,this.bank=new Map,this.shading="solid",this.camera={yaw:.48,elevation:.68,zoom:1},this.last=null,this.gl=t.getContext("webgl2",{alpha:!0,antialias:!0,premultipliedAlpha:!1,preserveDrawingBuffer:!0}),this.gl&&this.init()}init(){let t=this.gl;this.main=Ze(t,$o,bt),this.depth=Ze(t,Wo,An),this.locs=Object.fromEntries(["clip","shadowClip","rotation","viewDir","lightDir","useShadow","wire","highlight","surface","tint","shadowMap"].map(n=>[n,t.getUniformLocation(this.main,n)])),this.depthClip=t.getUniformLocation(this.depth,"clip"),this.many=Ze(t,Zo,Jo),this.manyDepth=Ze(t,Qo,An),this.manyLocs=Object.fromEntries(["clip","shadowClip","viewDir","lightDir","useShadow","wire","shadowMap"].map(n=>[n,t.getUniformLocation(this.many,n)])),this.manyDepthClip=t.getUniformLocation(this.manyDepth,"clip"),this.instances=t.createBuffer(),this.batch=null,this.shadowSize=1024,this.depthTexture=t.createTexture(),this.fb=t.createFramebuffer(),t.bindTexture(t.TEXTURE_2D,this.depthTexture),t.texImage2D(t.TEXTURE_2D,0,t.DEPTH_COMPONENT24,this.shadowSize,this.shadowSize,0,t.DEPTH_COMPONENT,t.UNSIGNED_INT,null);for(let n of[t.TEXTURE_MAG_FILTER,t.TEXTURE_MIN_FILTER])t.texParameteri(t.TEXTURE_2D,n,t.NEAREST);for(let n of[t.TEXTURE_WRAP_S,t.TEXTURE_WRAP_T])t.texParameteri(t.TEXTURE_2D,n,t.CLAMP_TO_EDGE);t.bindFramebuffer(t.FRAMEBUFFER,this.fb),t.framebufferTexture2D(t.FRAMEBUFFER,t.DEPTH_ATTACHMENT,t.TEXTURE_2D,this.depthTexture,0),t.drawBuffers([t.NONE]),t.readBuffer(t.NONE),this.shadows=t.checkFramebufferStatus(t.FRAMEBUFFER)===t.FRAMEBUFFER_COMPLETE,t.bindFramebuffer(t.FRAMEBUFFER,null),t.enable(t.DEPTH_TEST),t.enable(t.CULL_FACE),t.cullFace(t.BACK),t.clearColor(0,0,0,0),this.bank=new Map,this.last=null}get ready(){return!!(this.gl&&!this.gl.isContextLost())}stage(t,n=!1){let o=new Map,r=this.gl;if(this.ready)try{for(let i of t.parts)o.has(i.mesh)||o.set(i.mesh,n&&this.bank.get(i.mesh)||tr(r,i.mesh))}catch(i){throw Ge(r,o,this.bank),i}return o}cancel(t){this.gl&&Ge(this.gl,t,t===this.bank?null:this.bank)}adopt(t){let n=this.bank;this.bank=t,n!==t&&Ge(this.gl,n,t),this.last=null}commitStagedFrame(t,n,o,r,i){let a=this.bank,m=this.last;this.bank=n,this.last=null;try{if(!this.ready)throw Error("WebGL context unavailable.");if(this.draw(t,o,r),!this.ready||!this.last||this.gl.getError()!==this.gl.NO_ERROR)throw Error("Staged frame failed.")}catch(s){if(this.bank=a,this.last=m,Ge(this.gl,n,a),i?.snapshot&&this.ready)try{this.draw(i.snapshot,i.time,i.key),(!this.ready||!this.last||this.gl.getError()!==this.gl.NO_ERROR)&&(this.last=null)}catch{this.last=null}else this.last=null;throw s}Ge(this.gl,a,n)}get bytes(){let t=0;for(let n of this.bank.values())t+=n.bytes;return t}draw(t,n,o){if(!this.ready){this.last=null;return}let r=this.gl,i=this.canvas,a=Math.min(devicePixelRatio||1,2,2600/Math.max(1,i.clientWidth,i.clientHeight)),m=Math.max(1,Math.round(i.clientWidth*a)),s=Math.max(1,Math.round(i.clientHeight*a));(i.width!==m||i.height!==s)&&(i.width=m,i.height=s);let l=this.last&&!t.animated&&this.last.snapshot===t&&this.last.frame.time===n?this.last.frame:ut(t,n),{yaw:h,elevation:c,zoom:u,perspective:f}=this.camera,d=kn(gt(t),m/s,h,c,u,f),p=kn(gt(t),1,-.83,1.07,.85),g=l.items;if(t.scale==="large"){this.drawMany(t,l,o,d,p,m,s);return}if(this.shadows){r.bindFramebuffer(r.FRAMEBUFFER,this.fb),r.viewport(0,0,this.shadowSize,this.shadowSize),r.useProgram(this.depth),r.clear(r.DEPTH_BUFFER_BIT);for(let{part:A,model:E}of g){let x=this.bank.get(A.mesh);r.bindVertexArray(x.vao),r.uniformMatrix4fv(this.depthClip,!1,Ce(p.m,E)),r.drawArrays(r.TRIANGLES,0,x.count)}}r.bindFramebuffer(r.FRAMEBUFFER,null),r.viewport(0,0,m,s),r.clear(r.COLOR_BUFFER_BIT|r.DEPTH_BUFFER_BIT),r.useProgram(this.main);let M=this.locs;r.activeTexture(r.TEXTURE0),r.bindTexture(r.TEXTURE_2D,this.depthTexture),r.uniform1i(M.shadowMap,0),r.uniform1f(M.useShadow,this.shadows?1:0),r.uniform1f(M.wire,this.shading==="wire"?1:0),r.uniform3fv(M.viewDir,d.eye),r.uniform3fv(M.lightDir,p.eye);for(let{part:A,model:E}of g){let x=this.bank.get(A.mesh);r.bindVertexArray(x.vao),r.uniformMatrix4fv(M.clip,!1,Ce(d.m,E)),r.uniformMatrix4fv(M.shadowClip,!1,Ce(p.m,E)),r.uniformMatrix3fv(M.rotation,!1,[...E.slice(0,3),...E.slice(4,7),...E.slice(8,11)]),r.uniform3fv(M.tint,[1,3,5].map(v=>parseInt(A.color.slice(v,v+2),16)/255)),r.uniform3f(M.surface,...A.material??[0,.65],A.material?1:0),r.uniform1f(M.highlight,o===A.id?1:0),r.drawArrays(r.TRIANGLES,0,x.count)}if(r.bindVertexArray(null),!this.ready||r.getError()!==r.NO_ERROR)throw this.last=null,Error("Graphics draw failed.");this.last={frame:l,camera:d,snapshot:t}}prepareBatch(t,n,o){let r=this.batch;if(r&&r.snapshot===t&&r.frame===n&&r.key===o)return r;let i=new Map,a=[];for(let f of n.items)(f.part.material?.[2]??1)<1?a.push(f):i.has(f.part.mesh)?i.get(f.part.mesh).push(f):i.set(f.part.mesh,[f]);let m=new Float32Array(n.items.length*We),s=[],l=0,h=({part:f,model:d})=>{let p=f.material,g=l++*We;m.set(d,g),m.set([1,3,5].map(M=>parseInt(f.color.slice(M,M+2),16)/255),g+16),m.set([p?.[2]??1,p?.[0]??0,p?.[1]??.65,p?1:0,f.glow??0,o===f.id?1:0],g+19)};for(let[f,d]of i)s.push({mesh:f,first:l,count:d.length}),d.forEach(h);let c=a.map(f=>{let d=f.bounds[0].map((g,M)=>(g+f.bounds[1][M])/2),p={mesh:f.part.mesh,first:l,count:1,center:d,solid:f.part.material[2]>=.5};return h(f),p}),u=this.gl;return u.bindBuffer(u.ARRAY_BUFFER,this.instances),u.bufferData(u.ARRAY_BUFFER,m,u.DYNAMIC_DRAW),this.batch={snapshot:t,frame:n,key:o,groups:s,last:c}}drawGroup({mesh:t,first:n,count:o}){let r=this.gl,i=this.bank.get(t);r.bindVertexArray(i.vao),r.bindBuffer(r.ARRAY_BUFFER,this.instances);for(let[a,m,s]of[[2,4,0],[3,4,4],[4,4,8],[5,4,12],[6,4,16],[7,4,20],[8,1,24]])r.enableVertexAttribArray(a),r.vertexAttribDivisor(a,1),r.vertexAttribPointer(a,m,r.FLOAT,!1,We*4,(n*We+s)*4);r.drawArraysInstanced(r.TRIANGLES,0,i.count,o)}drawMany(t,n,o,r,i,a,m){let s=this.gl,l=this.manyLocs,{groups:h,last:c}=this.prepareBatch(t,n,o);if(this.shadows){s.bindFramebuffer(s.FRAMEBUFFER,this.fb),s.viewport(0,0,this.shadowSize,this.shadowSize),s.useProgram(this.manyDepth),s.clear(s.DEPTH_BUFFER_BIT),s.uniformMatrix4fv(this.manyDepthClip,!1,i.m);for(let u of h)this.drawGroup(u);for(let u of c)u.solid&&this.drawGroup(u)}s.bindFramebuffer(s.FRAMEBUFFER,null),s.viewport(0,0,a,m),s.clear(s.COLOR_BUFFER_BIT|s.DEPTH_BUFFER_BIT),s.useProgram(this.many),s.activeTexture(s.TEXTURE0),s.bindTexture(s.TEXTURE_2D,this.depthTexture),s.uniform1i(l.shadowMap,0),s.uniform1f(l.useShadow,this.shadows?1:0),s.uniform1f(l.wire,this.shading==="wire"?1:0),s.uniform3fv(l.viewDir,r.eye),s.uniform3fv(l.lightDir,i.eye),s.uniformMatrix4fv(l.clip,!1,r.m),s.uniformMatrix4fv(l.shadowClip,!1,i.m);for(let u of h)this.drawGroup(u);if(c.length){s.enable(s.BLEND),s.blendFuncSeparate(s.SRC_ALPHA,s.ONE_MINUS_SRC_ALPHA,s.ONE,s.ONE_MINUS_SRC_ALPHA),s.depthMask(!1);for(let u of[...c].sort((f,d)=>fe(f.center,r.eye)-fe(d.center,r.eye)))this.drawGroup(u);s.depthMask(!0),s.disable(s.BLEND)}if(s.bindVertexArray(null),!this.ready||s.getError()!==s.NO_ERROR)throw this.last=null,Error("Graphics draw failed.");this.last={frame:n,camera:r,snapshot:t}}hit(t,n){if(!this.last||!this.ready)return null;let o=Vo(this.last.camera,t,n);return wn(this.last.frame,o.origin,o.direction)}dispose(){this.gl&&(this.cancel(this.bank),this.gl.deleteFramebuffer(this.fb),this.gl.deleteTexture(this.depthTexture),this.gl.deleteBuffer(this.instances),this.gl.deleteProgram(this.many),this.gl.deleteProgram(this.manyDepth),this.gl.deleteProgram(this.main),this.gl.deleteProgram(this.depth)),this.last=null}};var nr=/^[-+]?\d+(?:\.\d+)?(?:mm|cm|m|deg|rad)?$/;function Rn(e,t){let n=Le(e),o=new Map(n.params.map(s=>[s.name,s])),r=Object.entries(t);if(!r.length)return{source:e,plan:n};let i=[];for(let[s,l]of r){let h=o.get(s);if(!h)throw Error("Unknown parameter: "+s);if(e.slice(h.start,h.end)!==h.raw)throw Error("The parameter range does not match the source.");let c=h.kind==="bool"&&typeof l=="boolean"?String(l):l;if(c!==h.raw){if(h.raw.includes("//")||/[\r\n]/.test(h.raw))throw Error("Edit a parameter with a comment or line break directly in the code: "+s);if(h.kind==="bool"){if(c!=="true"&&c!=="false")throw Error("Enter true or false for "+s+".")}else if(typeof c!="string"||c.length>80||!nr.test(c)||c.trim()!==c)throw Error("Enter one number with the right unit for "+s+".");i.push({start:h.start,end:h.end,value:c})}}let a=e;for(let s of i.sort((l,h)=>h.start-l.start))a=a.slice(0,s.start)+s.value+a.slice(s.end);let m=Le(a);if(m.params.length!==n.params.length||m.params.some((s,l)=>s.name!==n.params[l].name||s.kind!==n.params[l].kind))throw Error("The kind of a parameter cannot change.");return{source:a,plan:m}}var Tn=16*1024*1024,xt=e=>Math.ceil(e/4)*4,or=1179937895,rr=1313821514,ir=5130562;function ee(e){throw new Error("GLB: "+e)}function ar(e){return e<=.04045?e/12.92:((e+.055)/1.055)**2.4}function In(e,t=0,n=null,{normals:o=!1}={}){(e?.version!==2||typeof e.scene!="string"||!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(e.scene)||!Array.isArray(e.parts)||!e.parts.length||e.parts.length>De(e).parts||!Number.isFinite(t)||Math.abs(t)>1e9)&&ee("Invalid snapshot or time.");let r={asset:{version:"2.0",generator:"Solidtext"},scene:0,scenes:[{name:e.scene,nodes:[],extras:{solidtextStaticTimeSeconds:t}}],nodes:[],meshes:[],materials:[],accessors:[],bufferViews:[],buffers:[]},i=[],a=new Map,m=new Map,s=new Map,l=new Set,h=0,c=0,u=0,f=0;function d(y,T){h+xt(y.length)>Tn&&ee("Binary budget exceeded.");let S=r.bufferViews.length;return r.bufferViews.push({buffer:0,byteOffset:h,byteLength:y.length,target:T}),i.push({offset:h,bytes:y}),h+=xt(y.length),S}function p(y){if(a.has(y))return a.get(y);ye(y),c+=y.positions.length,c>16e4&&ee("Vertex budget exceeded.");let T=y.positions.map(J=>J.map(G=>Math.fround(G/1e3)));if(ye({positions:T,indices:y.indices}),o)return g(y,T);let S=new Uint8Array(T.length*12),N=new DataView(S.buffer),O=[1/0,1/0,1/0],_=[-1/0,-1/0,-1/0];for(let J=0;J<T.length;J++)for(let G=0;G<3;G++){let Me=T[J][G];N.setFloat32(12*J+4*G,Me,!0),O[G]=Math.min(O[G],Me),_[G]=Math.max(_[G],Me)}let Y=new Uint8Array(y.indices.length*2),V=new DataView(Y.buffer);for(let J=0;J<y.indices.length;J++){let G=y.indices[J];(!Number.isInteger(G)||G<0||G>=T.length||G>65535)&&ee("Index out of range."),V.setUint16(2*J,G,!0)}let W=r.accessors.length;r.accessors.push({bufferView:d(S,34962),componentType:5126,count:T.length,type:"VEC3",min:O,max:_});let D=r.accessors.length;r.accessors.push({bufferView:d(Y,34963),componentType:5123,count:y.indices.length,type:"SCALAR"});let K={pi:W,ii:D};return a.set(y,K),K}function g(y,T){let S=$e(y),N=[],O=new Map,_=y.indices.map((ne,oe)=>{let de=S[oe].map(Math.fround),Oe=ne+":"+de.map(et=>Math.round(et*1e5)).join();return O.has(Oe)||(O.set(Oe,N.length),N.push([T[ne],de])),O.get(Oe)});u+=N.length,u>6e5&&ee("Render vertex budget exceeded.");let Y=ne=>{let oe=new Uint8Array(N.length*12),de=new DataView(oe.buffer);return N.forEach((Oe,et)=>Oe[ne].forEach((Yn,qn)=>de.setFloat32(12*et+4*qn,Yn,!0))),d(oe,34962)},V=[0,1,2].map(ne=>N.reduce((oe,[de])=>Math.min(oe,de[ne]),1/0)),W=[0,1,2].map(ne=>N.reduce((oe,[de])=>Math.max(oe,de[ne]),-1/0)),D=r.accessors.push({bufferView:Y(0),componentType:5126,count:N.length,type:"VEC3",min:V,max:W})-1,K=N.length>65535,J=K?4:2,G=new Uint8Array(_.length*J),Me=new DataView(G.buffer);_.forEach((ne,oe)=>K?Me.setUint32(4*oe,ne,!0):Me.setUint16(2*oe,ne,!0));let Hn=r.accessors.push({bufferView:d(G,34963),componentType:K?5125:5123,count:_.length,type:"SCALAR"})-1,Bn=r.accessors.push({bufferView:Y(1),componentType:5126,count:N.length,type:"VEC3"})-1,Nt={pi:D,ii:Hn,ni:Bn};return a.set(y,Nt),Nt}function M(y,T,S=0){/^#[0-9a-fA-F]{6}$/.test(y)||ee("Invalid color."),T!==void 0&&(!Array.isArray(T)||![2,3].includes(T.length)||!T.every(D=>Number.isFinite(D)&&D>=0&&D<=1))&&ee("Invalid surface material.");let[N,O,_=1]=T??[0,.65];S>=0&&S<=1||ee("Invalid glow.");let Y=y.toLowerCase()+(T?" metal "+N+" rough "+O:"")+(_<1?" opacity "+_:"")+(S?" glow "+S:"");if(s.has(Y))return s.get(Y);let V=[1,3,5].map(D=>ar(parseInt(y.slice(D,D+2),16)/255)),W=r.materials.length;return r.materials.push({name:Y,pbrMetallicRoughness:{baseColorFactor:[...V,_],metallicFactor:N,roughnessFactor:O},..._<1?{alphaMode:"BLEND"}:{},...S?{emissiveFactor:V.map(D=>D*S)}:{}}),s.set(Y,W),W}for(let y of e.parts){(typeof y.id!="string"||y.id.length>1800||!y.id.startsWith(e.scene+"/")||l.has(y.id))&&ee("Invalid or duplicate part ID."),l.add(y.id),f+=y.mesh?.indices?.length/3,(!Number.isFinite(f)||f>De(e).triangles)&&ee("Triangle budget exceeded.");let T=p(y.mesh),S=M(y.color,y.material,y.glow),N=T.pi+":"+S,O=m.get(N);O===void 0&&(O=r.meshes.length,r.meshes.push({primitives:[{attributes:{POSITION:T.pi,...T.ni===void 0?{}:{NORMAL:T.ni}},indices:T.ii,material:S,mode:4}]}),m.set(N,O));let _=Ue(y,t).slice();(_.length!==16||!_.every(Number.isFinite))&&ee("Invalid pose.");for(let D=12;D<=14;D++)_[D]/=1e3;let Y=r.nodes.length,V={solidtextPartId:y.id},W=n?.get(y.id);if(W)for(let[D,K]of[["solidtextOriginalName",W.originalName],["solidtextOriginalId",W.originalId]])K===void 0&&D==="solidtextOriginalId"||((typeof K!="string"||K.length>1800||!K.isWellFormed())&&ee("Invalid original part metadata."),V[D]=K);r.nodes.push({name:y.id,mesh:O,matrix:_,extras:V}),r.scenes[0].nodes.push(Y)}r.buffers.push({byteLength:h});let A=new TextEncoder().encode(JSON.stringify(r)),E=xt(A.length),x=20+E+8+h;x>Tn&&ee("GLB budget exceeded.");let v=new Uint8Array(x),b=new DataView(v.buffer);b.setUint32(0,or,!0),b.setUint32(4,2,!0),b.setUint32(8,x,!0),b.setUint32(12,E,!0),b.setUint32(16,rr,!0),v.fill(32,20,20+E),v.set(A,20);let w=20+E;b.setUint32(w,h,!0),b.setUint32(w+4,ir,!0);for(let y of i)v.set(y.bytes,w+8+y.offset);return v}function Sn(e,t=0){let n=0;for(let a of e.parts)n+=a.mesh.indices.length/3;let o=new Uint8Array(84+n*50),r=new DataView(o.buffer);o.set(new TextEncoder().encode("Solidtext binary STL, millimetres")),r.setUint32(80,n,!0);let i=84;for(let a of e.parts){let m=Ue(a,t),s=a.mesh.positions.map(h=>ft(m,h).map(Math.fround)),{indices:l}=a.mesh;for(let h=0;h<l.length;h+=3){let c=s[l[h]],u=s[l[h+1]],f=s[l[h+2]],d=[u[0]-c[0],u[1]-c[1],u[2]-c[2]],p=[f[0]-c[0],f[1]-c[1],f[2]-c[2]],g=[d[1]*p[2]-d[2]*p[1],d[2]*p[0]-d[0]*p[2],d[0]*p[1]-d[1]*p[0]],M=Math.hypot(...g)||1;for(let A of[...g.map(E=>E/M),...c,...u,...f])r.setFloat32(i,A,!0),i+=4;i+=2}}return o}var P=e=>String(Number(e.toFixed(2))),sr={box:e=>`${P(e[0])} x ${P(e[1])} x ${P(e[2])}`,cylinder:e=>`D${P(2*e[0])} x ${P(e[1])}`,tube:e=>`D${P(2*e[0])}/${P(2*e[1])} x ${P(e[2])}`,sphere:e=>`D${P(2*e[0])}`,cone:e=>`D${P(2*e[0])} to D${P(2*e[1])} x ${P(e[2])}`,extrude:e=>`profile with ${(e.length-1)/2} points x ${P(e[0])}`,lathe:e=>`turned, D${P(2*Math.max(...e.filter((t,n)=>n%2)))} x ${P(e.at(-1)-e[2])}`,loft:e=>`${e[0]}-sided, D${P(2*e[2])} to D${P(2*e[3])} x ${P(e[1])}`};function mr(e){let{op:t,args:n,holes:o,edge:r}=e;if(t==="pipe"){let{bends:m}=lt(n),s=new Map;for(let h of m){let c=P(h);s.set(c,(s.get(c)??0)+1)}let l=[...s].map(([h,c])=>`${c} x ${h} deg`).join(", ");return(n[1]?`D${P(2*n[0])} x ${P(n[0]-n[1])}`:`bar D${P(2*n[0])}`)+(l?`, ${n[2]?"bends R"+P(n[2]):"mitres"}: ${l}`:"")}let i=sr[t]?.(n)??"imported mesh",a=new Map;for(let[m]of o??[])a.set(m,(a.get(m)??0)+1);return i+(a.size?", holes: "+[...a].map(([m,s])=>`${s} x D${P(2*m)}`).join(", "):"")+(r?`, ${r[1]===1?"chamfer ":"fillet "}${P(r[0])}`:"")}function Nn(e){let t=new Map;for(let o of e.parts){let r=o.id.slice(o.id.lastIndexOf("/")+1),i=JSON.stringify([r,o.op,o.args,o.holes,o.edge,o.density,o.color,o.material]),a=t.get(i);if(a){a.quantity++,a.ids.push(o.id);continue}let m=o.stats.volume;t.set(i,{name:r,shape:o.op,description:mr(o),quantity:1,color:o.color,length:o.op==="pipe"?lt(o.args).length:null,volume:m,density:o.density??null,mass:o.density===void 0?null:m*o.density/1e9,ids:[o.id]})}let n=[...t.values()];return{rows:n,parts:e.parts.length,mass:n.reduce((o,r)=>o+(r.mass??0)*r.quantity,0),unweighed:n.reduce((o,r)=>o+(r.mass===null?r.quantity:0),0),pipe:n.reduce((o,r)=>o+(r.length??0)*r.quantity,0)}}function On({rows:e},{decimalComma:t=!1}={}){let n=t?";":",",o=(a,m)=>a===null?"":t?a.toFixed(m).replace(".",","):a.toFixed(m),r=a=>a.includes(n)||/["\n]/.test(a)?'"'+a.replaceAll('"','""')+'"':a;return"\uFEFF"+[["Part","Quantity","Shape","Dimensions (mm)","Pipe length each (mm)","Volume each (cm3)","Density (kg/m3)","Mass each (kg)","Mass total (kg)"],...e.map(a=>[a.name,String(a.quantity),a.shape,t?a.description.replace(/(\d)\.(\d)/g,"$1,$2"):a.description,o(a.length,1),o(a.volume/1e3,2),o(a.density,0),o(a.mass,3),o(a.mass===null?null:a.mass*a.quantity,3)])].map(a=>a.map(r).join(n)).join(`\r
+`)+`\r
+`}var Se=[{name:"Kitchen configurator",source:`solidtext 0.5;
+scene Kitchen {
+  param units = 4;
+  param unitWidth = 600mm;
+  param counter = 920mm;
+  param wallUnits = true;
+  param island = true;
+
+  let run = units * unitWidth;
+  let depth = 600mm;
+  let top = 40mm;
+  let plinth = 100mm;
+
+  component bar(l) {
+    part rod = cylinder(6mm, l, 20) color #c9a25f material(1, 0.3) rotate(0deg, 0deg, 90deg);
+  }
+  component base(w, h, d, front) {
+    part plinthBoard = box(w, plinth, d - 60mm) color #2c3331 at(0mm, plinth / 2, -30mm);
+    part body = box(w, h - plinth, d - 22mm) color #e9e4da at(0mm, (h + plinth) / 2, -11mm);
+    part door = box(w - 4mm, h - plinth - 4mm, 20mm) chamfer(2mm) color front at(0mm, (h + plinth) / 2, d / 2 - 10mm);
+    instance pull = bar(w * 0.4) at(0mm, h - 60mm, d / 2 + 14mm);
+  }
+
+  part floor = box(max(run, 2400mm) + 1200mm, 40mm, 3200mm) color #c8b294 at(0mm, -20mm, 1300mm);
+  part wall = box(max(run, 2400mm) + 1200mm, 2400mm, 60mm) color #f1eee7 at(0mm, 1200mm, -330mm);
+
+  repeat row(i, units) {
+    instance unit = base(unitWidth, counter - top, depth, #5f7d6c)
+      at((i - (units - 1) / 2) * unitWidth, 0mm, 0mm);
+  }
+  part worktop = box(run + 20mm, top, depth + 30mm) chamfer(3mm) color #f7f5f0 material(0, 0.25) at(0mm, counter - top / 2, 15mm);
+
+  if upper (wallUnits) {
+    repeat row2(k, units) {
+      part cupboard = box(unitWidth - 4mm, 640mm, 340mm) chamfer(2mm) color if(mod(k, 2) == 0, #5f7d6c, #d9cdb8)
+        at((k - (units - 1) / 2) * unitWidth, counter + 820mm, -130mm);
+    }
+  }
+  if middle (island) {
+    let wide = min(run, 2400mm);
+    part core = box(wide - 300mm, counter - top, 700mm) color #8a5f3c at(0mm, (counter - top) / 2, 1700mm);
+    part slab = box(wide, top, 900mm) chamfer(3mm) color #f7f5f0 material(0, 0.25) at(0mm, counter - top / 2, 1750mm);
+    repeat stools(s, max(1, floor(wide / 700mm))) {
+      group stool at((s - (max(1, floor(wide / 700mm)) - 1) / 2) * 620mm, 0mm, 2450mm) {
+        part foot = cylinder(190mm, 16mm, 40) color #2c3331 material(1, 0.45) at(0mm, 8mm, 0mm);
+        part stem = cylinder(22mm, 620mm, 24) color #2c3331 material(1, 0.45) at(0mm, 326mm, 0mm);
+        part seat = cylinder(180mm, 44mm, 40) fillet(12mm, 4) color #b98352 at(0mm, 658mm, 0mm);
+      }
+    }
+  }
+}
+`,scene:"Kitchen"},{name:"Table",source:`solidtext 0.4;
+// Dining table: top plus four square legs inset from the corners. Units: mm.
+// Y is up, floor at y = 0. Legs stand on the floor and touch the top underside.
+scene DiningTable {
+  param length = 1400mm;
+  param width = 800mm;
+  param height = 750mm;
+  param legSize = 70mm;
+  let topThickness = 30mm;
+  let inset = 60mm;
+  let legHeight = height - topThickness;
+  fn legX(s) = s * (length / 2 - inset);
+  fn legZ(s) = s * (width / 2 - inset);
+
+  part legFrontLeft = box(legSize, legHeight, legSize) color #6b4a2e at(legX(-1), legHeight / 2, legZ(1));
+  part legFrontRight = box(legSize, legHeight, legSize) color #6b4a2e at(legX(1), legHeight / 2, legZ(1));
+  part legBackLeft = box(legSize, legHeight, legSize) color #6b4a2e at(legX(-1), legHeight / 2, legZ(-1));
+  part legBackRight = box(legSize, legHeight, legSize) color #6b4a2e at(legX(1), legHeight / 2, legZ(-1));
+  part top = box(length, topThickness, width) color #c49a6c at(0mm, height - topThickness / 2, 0mm);
+}
+`,scene:"DiningTable"},{name:"Bookshelf",source:`solidtext 0.4;
+// Open bookshelf: two sides, a back panel and evenly spaced boards. Units: mm.
+// Boards span between the sides and sit on the bottom board or the floor.
+scene Bookshelf {
+  param width = 800mm;
+  param height = 1800mm;
+  param depth = 300mm;
+  param panel = 18mm;
+  param boards = 5;
+  let back = 8mm;
+  let gap = (height - panel) / (boards - 1);
+
+  part sideLeft = box(panel, height, depth - back) color #b08a5e at(-(width / 2 - panel / 2), height / 2, back / 2);
+  part sideRight = box(panel, height, depth - back) color #b08a5e at(width / 2 - panel / 2, height / 2, back / 2);
+  part backPanel = box(width, height, back) color #d8c3a0 at(0mm, height / 2, -depth / 2 + back / 2);
+  repeat board(i, boards) {
+    part shelf = box(width - 2 * panel, panel, depth - back) color #b08a5e at(0mm, panel / 2 + i * gap, back / 2);
+  }
+}
+`,scene:"Bookshelf"},{name:"Cabinet with a door",source:`solidtext 0.5;
+// Base kitchen cabinet with an optional front door. Units: mm.
+// Y is up, floor at y = 0. Front face is +Z. The carcass is a box with
+// a top, a bottom, two sides and a back; the door is added only when hasDoor is true.
+scene Cabinet {
+  param width = 600mm;
+  param height = 720mm;
+  param depth = 560mm;
+  param panel = 18mm;
+  param hasDoor = true;
+  let inner = width - 2 * panel;
+  let boardHeight = height - 2 * panel;
+  let backThickness = 8mm;
+
+  part sideLeft = box(panel, height, depth) color #d9c7a7 at(-(width / 2 - panel / 2), height / 2, 0mm);
+  part sideRight = box(panel, height, depth) color #d9c7a7 at(width / 2 - panel / 2, height / 2, 0mm);
+  part bottom = box(inner, panel, depth) color #d9c7a7 at(0mm, panel / 2, 0mm);
+  part top = box(inner, panel, depth) color #d9c7a7 at(0mm, height - panel / 2, 0mm);
+  part backPanel = box(inner, boardHeight, backThickness) color #c4b08e at(0mm, height / 2, -depth / 2 + backThickness / 2);
+
+  if door (hasDoor) {
+    part doorPanel = box(inner, boardHeight, panel) color #8a6a4a at(0mm, height / 2, depth / 2 + panel / 2);
+  }
+}
+`,scene:"Cabinet"},{name:"Fence",source:`solidtext 0.4;
+// Picket fence panel: two end posts, two rails and evenly spaced pickets. Units: mm.
+// Rails run between the posts; pickets touch the front face of the rails.
+scene PicketFence {
+  param length = 2400mm;
+  param height = 1100mm;
+  param pickets = 20;
+  param picketWidth = 60mm;
+  let post = 90mm;
+  let rail = 40mm;
+  let inner = length - post;
+  let pitch = inner / pickets;
+
+  part postLeft = box(post, height, post) color #f2efe6 at(-(length / 2 - post / 2), height / 2, 0mm);
+  part postRight = box(post, height, post) color #f2efe6 at(length / 2 - post / 2, height / 2, 0mm);
+  part railLow = box(inner, 60mm, rail) color #f2efe6 at(0mm, 300mm, 0mm);
+  part railHigh = box(inner, 60mm, rail) color #f2efe6 at(0mm, height - 200mm, 0mm);
+  repeat slat(i, pickets) {
+    part picket = box(picketWidth, height - 100mm, 20mm) color #f2efe6 at(-inner / 2 + pitch / 2 + i * pitch, (height - 100mm) / 2 + 100mm, rail / 2 + 10mm);
+  }
+}
+`,scene:"PicketFence"},{name:"Stairs",source:`solidtext 0.4;
+// Solid stepped stair: each step is a block whose top is one riser above the
+// previous one, and a landing block closes the top. Units: mm. Floor at y = 0.
+// Each block starts where the previous one ends, so blocks share faces only.
+scene Stairs {
+  param steps = 14;
+  param rise = 175mm;
+  param run = 270mm;
+  param width = 1000mm;
+  let landing = 900mm;
+  let total = steps * rise;
+
+  repeat step(i, steps) {
+    part block = box(width, (i + 1) * rise, run) color #b9a58a at(0mm, (i + 1) * rise / 2, i * run + run / 2);
+  }
+  part topLanding = box(width, total, landing) color #a8937a at(0mm, total / 2, steps * run + landing / 2);
+}
+`,scene:"Stairs"},{name:"Flange",source:`solidtext 0.4;
+// Flange: round disc with a central bore and a bolt circle. Axis along Y, units: mm.
+// The disc is centered on the origin; bolt holes sit on the bolt circle.
+scene Flange {
+  param outerRadius = 110mm;
+  param thickness = 18mm;
+  param boreRadius = 50mm;
+  param bolts = 8;
+  param boltCircle = 85mm;
+  let boltRadius = 9mm;
+  let step = 360deg / bolts;
+  fn boltX(i) = boltCircle * cos(i * step);
+  fn boltZ(i) = boltCircle * sin(i * step);
+
+  part disc = cylinder(outerRadius, thickness, 96)
+    hole(boreRadius, 0mm, 0mm, 64)
+    holes(i, bolts)(boltRadius, boltX(i), boltZ(i), 24)
+    color #9aa3ab material(1, 0.35);
+}
+`,scene:"Flange"},{name:"Electronics enclosure",source:`solidtext 0.5;
+// Instrument enclosure: a base and a lid, both with rounded edges. Units: mm.
+// Y is up, floor at y = 0. The lid sits on the base top face. Front face is +Z.
+// A small label plate is fixed to the front face. No holes: rounded edges exclude them.
+scene Enclosure {
+  param width = 120mm;
+  param depth = 80mm;
+  param baseHeight = 40mm;
+  param radius = 4mm;
+  let lidHeight = 12mm;
+  let lidY = baseHeight + lidHeight / 2;
+  let plateHeight = 12mm;
+
+  part base = box(width, baseHeight, depth) fillet(radius, 6) color #2b3138 at(0mm, baseHeight / 2, 0mm);
+  part lid = box(width, lidHeight, depth) fillet(radius, 6) color #4a525c at(0mm, lidY, 0mm);
+  part plate = box(40mm, plateHeight, 2mm) color #c8ccd0 at(0mm, baseHeight / 2, depth / 2 + 1mm);
+}
+`,scene:"Enclosure"},{name:"Floor lamp",source:`solidtext 0.5;
+// Floor lamp: round base, tall stem, spherical globe and a cone shade. Units: mm.
+// Y is up, floor at y = 0. The stem stands on the base; the globe sits on top of
+// the stem, and the shade sits on the globe. Each part touches the next at one face or point.
+scene FloorLamp {
+  param stemHeight = 1300mm;
+  param globeRadius = 90mm;
+  param shadeHeight = 260mm;
+  let baseRadius = 160mm;
+  let baseThickness = 30mm;
+  let stemRadius = 12mm;
+  let globeY = stemHeight + globeRadius;
+  let shadeY = globeY + globeRadius + shadeHeight / 2;
+
+  part base = cylinder(baseRadius, baseThickness, 64) color #3a3f44 at(0mm, baseThickness / 2, 0mm);
+  part stem = cylinder(stemRadius, stemHeight - baseThickness, 24) color #c9b27c at(0mm, baseThickness + (stemHeight - baseThickness) / 2, 0mm);
+  part globe = sphere(globeRadius, 32) color #f4efe0 at(0mm, globeY, 0mm);
+  part shade = cone(220mm, 70mm, shadeHeight, 48) color #e8d9b5 at(0mm, shadeY, 0mm);
+}
+`,scene:"FloorLamp"},{name:"Pipework",source:`solidtext 0.6;
+// Pumping skid: suction and discharge lines with elbows, flanges, a valve and supports.
+scene Pipework {
+  param pipeRadius = 57mm;
+  param wall = 4mm;
+  param height = 1100mm;
+  param bolts = 8;
+  param gauge = true;
+
+  let bend = pipeRadius * 3;
+  let steel = 7850;
+  let flange = pipeRadius * 1.9;
+  let inner = pipeRadius - wall;
+
+  component joint() {
+    part disc = cylinder(flange, 22mm, 64)
+      hole(inner, 0mm, 0mm, 64)
+      holes(i, bolts)(9mm, flange * 0.78 * cos(i * 360deg / bolts), flange * 0.78 * sin(i * 360deg / bolts), 20)
+      color #9aa4a9 material(1, 0.38) density(steel);
+    repeat bolt(k, bolts) {
+      part head = cylinder(13mm, 12mm, 6) color #5c666b material(1, 0.3) density(steel)
+        at(flange * 0.78 * cos(k * 360deg / bolts), 17mm, flange * 0.78 * sin(k * 360deg / bolts));
+    }
+  }
+  component support(h) {
+    part foot = box(200mm, 12mm, 200mm) color #2d3a40 density(steel) at(0mm, 6mm, 0mm);
+    part post = tube(38mm, 34mm, h - 12mm, 40) color #2d3a40 density(steel) at(0mm, h / 2 + 6mm, 0mm);
+  }
+
+  part skid = box(3000mm, 80mm, 1300mm) chamfer(8mm) color #47555c density(2400) at(0mm, -40mm, 0mm);
+
+  part discharge = pipe(pipeRadius, inner, bend, 48,
+    -1100mm, 260mm, 300mm,
+    -1100mm, height, 300mm,
+    500mm, height, 300mm,
+    500mm, height, -350mm,
+    1300mm, height, -350mm) color #2f7f9e material(0.2, 0.4) density(steel);
+  part suction = pipe(pipeRadius, inner, bend, 48,
+    -1100mm, 260mm, -300mm,
+    -1100mm, 620mm, -300mm,
+    0mm, 620mm, -300mm,
+    1300mm, 620mm, 250mm) color #3b8f5a material(0.2, 0.4) density(steel);
+
+  repeat pumps(p, 2) {
+    group pump at(-1100mm, 0mm, 300mm - p * 600mm) {
+      part base = box(420mm, 60mm, 420mm) chamfer(6mm) color #2d3a40 density(2400) at(0mm, 30mm, 0mm);
+      part casing = cylinder(150mm, 170mm, 64) fillet(20mm, 4) color #c4572b at(0mm, 145mm, 0mm);
+      part motor = cylinder(105mm, 380mm, 48) fillet(16mm, 4) color #c4572b at(-250mm, 170mm, 0mm) rotate(0deg, 0deg, 90deg);
+      instance mouth = joint() at(0mm, 250mm, 0mm);
+    }
+  }
+  instance end1 = joint() at(1300mm, height, -350mm) rotate(0deg, 0deg, -90deg);
+  group outlet at(1300mm, 620mm, 250mm) rotate(0deg, -22.93deg, 0deg) {
+    instance end2 = joint() rotate(0deg, 0deg, -90deg);
+  }
+
+  group valve at(-300mm, height, 300mm) {
+    part body = sphere(pipeRadius * 1.6, 48) color #d9a12e material(0.4, 0.4) density(steel);
+    instance left = joint() at(-130mm, 0mm, 0mm) rotate(0deg, 0deg, 90deg);
+    instance right = joint() at(130mm, 0mm, 0mm) rotate(0deg, 0deg, -90deg);
+    part stem = cylinder(14mm, 260mm, 24) color #c3cbce material(1, 0.25) density(steel) at(0mm, 180mm, 0mm);
+    part wheel = tube(130mm, 112mm, 18mm, 64) color #b3261e density(steel) at(0mm, 300mm, 0mm);
+    repeat spokes(s, 3) {
+      part spoke = box(240mm, 12mm, 14mm) color #b3261e density(steel) at(0mm, 300mm, 0mm) rotate(0deg, s * 60deg, 0deg);
+    }
+  }
+  if meter (gauge) {
+    part tap = cylinder(9mm, 160mm, 20) color #c3cbce material(1, 0.25) at(250mm, height + 120mm, 300mm);
+    part dial = cylinder(62mm, 34mm, 48) fillet(6mm, 3) color #20282c at(250mm, height + 250mm, 300mm) rotate(90deg, 0deg, 0deg);
+    part face = cylinder(52mm, 4mm, 48) color #f4f6f6 glow(0.3) at(250mm, height + 250mm, 318mm) rotate(90deg, 0deg, 0deg);
+  }
+  instance leg1 = support(height - pipeRadius) at(150mm, 0mm, 300mm);
+  instance leg2 = support(height - pipeRadius) at(1000mm, 0mm, -350mm);
+  instance leg3 = support(620mm - pipeRadius) at(-500mm, 0mm, -300mm);
+}
+`,scene:"Pipework"},{name:"Steam locomotive",source:`solidtext 0.2;
+scene Pacific {
+  // Original procedural display model. Dimensions are illustrative, not workshop drawings.
+  param driverRadius = 650mm;
+  param driverWidth = 190mm;
+  param spokes = 12;
+  param boilerRadius = 660mm;
+  param rivets = 24;
+  fn angle(i,n) = i * 360deg / n;
+
+  // Underframe and footplates
+  part backbone = box(1500mm,260mm,5700mm) color #222a2b at(0mm,1050mm,-100mm);
+  part footplate = box(2120mm,90mm,5700mm) color #343d3d at(0mm,1190mm,-100mm);
+  part frontBeam = box(2220mm,320mm,220mm) color #a52f2b at(0mm,840mm,2990mm);
+  part rearBeam = box(2150mm,260mm,200mm) color #922c29 at(0mm,850mm,-2990mm);
+  part frontCoupler = box(290mm,190mm,420mm) color #374140 at(0mm,850mm,3230mm);
+  part rearCoupler = box(270mm,180mm,350mm) color #374140 at(0mm,850mm,-3200mm);
+
+  // Boiler axis runs along Z. The rings are separately generated.
+  part boiler = cylinder(boilerRadius,3550mm,96) color #205b43
+    at(0mm,2020mm,520mm) rotate(90deg,0deg,0deg);
+  part smokeBox = cylinder(boilerRadius + 20mm,680mm,96) color #222a2b
+    at(0mm,2020mm,2635mm) rotate(90deg,0deg,0deg);
+  part fireBox = box(1340mm,1250mm,700mm) color #244d3c at(0mm,1850mm,-1540mm);
+  repeat bands(i, 4) {
+    part band = tube(boilerRadius + 16mm,boilerRadius - 2mm,66mm,96)
+      color #c5a364 at(0mm,2020mm,-810mm + i * 950mm) rotate(90deg,0deg,0deg);
+  }
+  part frontFlange = tube(boilerRadius + 40mm,boilerRadius - 22mm,80mm,96)
+    color #6c7a77 at(0mm,2020mm,3000mm) rotate(90deg,0deg,0deg);
+  part boilerDoor = cylinder(boilerRadius - 30mm,110mm,96) color #2d3837
+    at(0mm,2020mm,3055mm) rotate(90deg,0deg,0deg);
+  part doorBoss = cylinder(195mm,80mm,48) color #485451 at(0mm,2020mm,3140mm) rotate(90deg,0deg,0deg);
+  part centralLock = cylinder(55mm,90mm,24) color #bd995c at(0mm,2020mm,3215mm) rotate(90deg,0deg,0deg);
+  repeat doorRivets(i,rivets) {
+    group around at(0mm,2020mm,3115mm) rotate(0deg,0deg,angle(i,rivets)) {
+      part rivet = cylinder(24mm,35mm,12) color #a5adaa
+        at(0mm,boilerRadius - 68mm,0mm) rotate(90deg,0deg,0deg);
+    }
+  }
+  repeat lockArms(i,4) {
+    group arm at(0mm,2020mm,3190mm) rotate(0deg,0deg,angle(i,4)) {
+      part handle = box(42mm,185mm,40mm) color #bc995e at(0mm,90mm,0mm);
+    }
+  }
+  part chimney = lathe(64, 165mm,0mm, 195mm,90mm, 170mm,175mm,
+    155mm,520mm, 255mm,630mm, 255mm,715mm)
+    color #252f2f at(0mm,2690mm,2550mm);
+  part chimneyLip = tube(270mm,170mm,64mm,64) color #48514f at(0mm,3420mm,2550mm);
+  part steamDome = lathe(64, 260mm,0mm, 273mm,75mm, 230mm,260mm,
+    160mm,360mm, 75mm,390mm) color #c6a15a at(0mm,2660mm,700mm);
+  part sandDome = lathe(48, 210mm,0mm, 224mm,85mm, 185mm,270mm,
+    110mm,300mm) color #205b43 at(0mm,2660mm,-500mm);
+  repeat safety(i,2) {
+    part valve = lathe(32, 52mm,0mm, 75mm,40mm, 55mm,105mm, 42mm,150mm)
+      color #cda95f at((i*2-1)*125mm,2670mm,-1040mm);
+  }
+
+  // Cab: separate posts, lower cladding, recessed windows, roof and door.
+  part cabinFloor = box(1980mm,90mm,1500mm) color #323e3d at(0mm,1220mm,-2290mm);
+  part cabinFront = box(1900mm,1700mm,140mm) color #245740 at(0mm,2090mm,-1580mm);
+  part cabinBackLower = box(1900mm,700mm,120mm) color #20513d at(0mm,1605mm,-3030mm);
+  part cabinRearHeader = box(1900mm,185mm,120mm) color #20513d at(0mm,2830mm,-3030mm);
+  part cabinRearDoor = box(600mm,1100mm,95mm) color #354b43 at(0mm,2200mm,-2980mm);
+  part cabinRoof = box(2190mm,95mm,1660mm) color #232d2d at(0mm,2990mm,-2300mm);
+  part roofRaised = box(1750mm,110mm,1660mm) color #293432 at(0mm,3080mm,-2300mm);
+  part roofVent = box(440mm,120mm,490mm) color #45514d at(0mm,3190mm,-2250mm);
+  repeat sides(i,2) {
+    let sign = i*2-1;
+    let sideX = sign*960mm;
+    let outerX = sign*1100mm;
+    let wheelX = sign*860mm;
+    let faceX = sign*1000mm;
+
+    part cabinPanel = box(120mm,650mm,1430mm) color #205b43 at(sideX,1580mm,-2300mm);
+    part cabHeader = box(120mm,185mm,1430mm) color #205b43 at(sideX,2840mm,-2300mm);
+    repeat posts(j,3) {
+      part cabPost = box(120mm,1050mm,110mm) color #225d45
+        at(sideX,2260mm,-2910mm + j*610mm);
+    }
+    repeat windows(j,2) {
+      part glazing = box(45mm,770mm,480mm) color #354d59
+        at(sign*935mm,2300mm,-2605mm+j*610mm);
+      repeat rails(k,2) {
+        part trim = box(48mm,36mm,490mm) color #d0ae6a
+          at(sign*985mm,2300mm+(k*2-1)*405mm,-2605mm+j*610mm);
+      }
+    }
+    part cabStripe = box(26mm,50mm,1300mm) color #bfa064 at(sign*1030mm,1830mm,-2300mm);
+    part cabHandle = cylinder(24mm,430mm,16) color #c6aa6b at(sign*1030mm,1670mm,-2850mm);
+    part roofLip = box(95mm,75mm,1650mm) color #171f20 at(sign*1060mm,2980mm,-2300mm);
+    repeat stairs(j,3) {
+      part step = box(280mm,48mm,360mm) color #4f5c57 at(sign*(1100mm+j*55mm),1030mm-j*205mm,-2770mm);
+    }
+    part stairSupport = box(65mm,620mm,85mm) color #303a38 at(sign*1170mm,800mm,-2920mm);
+
+    // Long handrails and pipe runs.
+    part walkway = box(350mm,55mm,3850mm) color #363e3b at(sign*895mm,1230mm,470mm);
+    part walkwayEdge = box(30mm,65mm,3850mm) color #c6a362 at(sign*1070mm,1270mm,470mm);
+    part handrail = cylinder(23mm,3350mm,24) color #b9ad87
+      at(sign*(boilerRadius+60mm),2220mm,540mm) rotate(90deg,0deg,0deg);
+    repeat handrailPosts(j,6) {
+      part peg = cylinder(19mm,125mm,16) color #c4b389
+        at(sign*(boilerRadius+22mm),2220mm,-860mm+j*560mm) rotate(0deg,0deg,90deg);
+    }
+    part steamPipe = cylinder(90mm,1250mm,40) color #3b4c46
+      at(sign*790mm,1510mm,1810mm) rotate(90deg,0deg,0deg);
+    part pipeRise = cylinder(90mm,430mm,40) color #3b4c46 at(sign*790mm,1725mm,2430mm);
+    part pipeJoint = cylinder(118mm,110mm,40) color #65716a
+      at(sign*790mm,1510mm,1280mm) rotate(90deg,0deg,0deg);
+    part feedLine = cylinder(35mm,2460mm,24) color #b59155
+      at(sign*741mm,1810mm,-100mm) rotate(90deg,0deg,0deg);
+    part feedValve = cylinder(95mm,125mm,32) color #b59155 at(sign*741mm,1810mm,-1330mm);
+
+    // Six spoked driving wheels; spokes generated independently, no pre-existing mesh.
+    repeat drivers(j,3) {
+      let z = -1520mm + j*1370mm;
+      group wheel at(wheelX,driverRadius,z) {
+        part tyre = tube(driverRadius,driverRadius - 82mm,driverWidth,96)
+          color #24292a rotate(0deg,0deg,90deg);
+        part flange = tube(driverRadius + 22mm,driverRadius - 70mm,38mm,96)
+          color #4c5654 at(-sign*82mm,0mm,0mm) rotate(0deg,0deg,90deg);
+        part rim = tube(driverRadius - 82mm,driverRadius - 117mm,105mm,96)
+          color #943328 rotate(0deg,0deg,90deg);
+        part centerHub = cylinder(162mm,200mm,48) color #9c392a rotate(0deg,0deg,90deg);
+        part axleCap = cylinder(106mm,65mm,48) color #79827c
+          at(sign*120mm,0mm,0mm) rotate(0deg,0deg,90deg);
+        repeat spokeset(k,spokes) {
+          group spokeAxis rotate(angle(k,spokes),0deg,0deg) {
+            part spoke = box(100mm,driverRadius - 234mm,74mm)
+              color #a63b2e at(0mm,(driverRadius+60mm)/2,0mm);
+          }
+        }
+        part crankPin = cylinder(79mm,86mm,32) color #d3b277
+          at(sign*143mm,170mm,110mm) rotate(0deg,0deg,90deg);
+      }
+    }
+    part link = box(92mm,116mm,2780mm) color #8b9690
+      at(faceX,driverRadius+170mm,-150mm);
+    part linkEnd = box(96mm,108mm,1140mm) color #aab3aa
+      at(faceX,driverRadius+170mm,1820mm);
+    part piston = cylinder(145mm,1020mm,56) color #4c5753
+      at(sign*910mm,driverRadius+170mm,2260mm) rotate(90deg,0deg,0deg);
+    part pistonCap = cylinder(180mm,115mm,48) color #303936
+      at(sign*910mm,driverRadius+170mm,2800mm) rotate(90deg,0deg,0deg);
+
+    // Leading axle, buffers, and front lighting.
+    part pilotTyre = tube(360mm,270mm,160mm,64) color #24292a
+      at(wheelX,360mm,2420mm) rotate(0deg,0deg,90deg);
+    part pilotCore = cylinder(290mm,110mm,64) color #5a5f58
+      at(wheelX,360mm,2420mm) rotate(0deg,0deg,90deg);
+    part buffer = cylinder(130mm,260mm,48) color #565e58
+      at(sign*780mm,850mm,3160mm) rotate(90deg,0deg,0deg);
+    part bufferFace = cylinder(230mm,90mm,64) color #252c29
+      at(sign*780mm,850mm,3310mm) rotate(90deg,0deg,0deg);
+    part lampBody = cylinder(120mm,170mm,48) color #cda769
+      at(sign*500mm,1440mm,3030mm) rotate(90deg,0deg,0deg);
+    part lampLens = cylinder(91mm,20mm,48) color #f6df9f
+      at(sign*500mm,1440mm,3130mm) rotate(90deg,0deg,0deg);
+
+    // Rails have separate head, web and foot.
+    part railHead = box(88mm,55mm,8800mm) color #8e9c97 at(wheelX,-27.5mm,0mm);
+    part railWeb = box(32mm,80mm,8800mm) color #626c67 at(wheelX,-95mm,0mm);
+    part railFoot = box(136mm,40mm,8800mm) color #59645e at(wheelX,-155mm,0mm);
+  }
+  repeat ties(i,23) {
+    let z = (i - 11)*380mm;
+    part sleeper = box(2620mm,120mm,190mm) color #67503b at(0mm,-235mm,z);
+    repeat chairs(j,2) {
+      part chair = box(200mm,35mm,170mm) color #3e4945 at((j*2-1)*860mm,-175mm,z);
+    }
+  }
+  part trackBed = box(3050mm,160mm,9000mm) color #384340 at(0mm,-375mm,0mm);
+}
+`,scene:"Pacific"},{name:"Arena with 5,000 seats",source:`solidtext 0.6;
+// 10 sectors, 20 rows, 25 seats in a row: 5,000 stable seats.
+scene Arena {
+  param rows = 20;
+  param seats = 25;
+  param roof = true;
+  let sectors = 10;
+  let first = 30m;
+  let rowDepth = 900mm;
+  let rowRise = 350mm;
+  let outer = first + rows * rowDepth;
+
+  part ground = cylinder(outer + 6m, 200mm, 160) color #3a4650 at(0mm, -100mm, 0mm);
+  part pitch = box(28m, 60mm, 15m) color #c98d4e material(0, 0.35) at(0mm, 30mm, 0mm);
+  part line = tube(1.8m, 1.72m, 20mm, 64) color #ffffff at(0mm, 68mm, 0mm);
+  part border = tube(first - 2m, first - 2.3m, 1m, 160) color #1d5fa8 glow(0.75) at(0mm, 500mm, 0mm);
+
+  repeat terrace(r, rows) {
+    part step = tube(first + (r + 0.5) * rowDepth, first + (r - 0.5) * rowDepth, (r + 1) * rowRise, 160) color #77838b
+      at(0mm, (r + 1) * rowRise / 2 - rowRise, 0mm);
+  }
+
+  component seat(finish) {
+    part base = box(450mm, 60mm, 480mm) color finish at(0mm, 400mm, 0mm);
+    part back = box(450mm, 420mm, 50mm) color finish at(0mm, 620mm, -220mm);
+  }
+  repeat sector(s, sectors) {
+    repeat row(r2, rows) {
+      repeat place(p, seats) {
+        let angle = s * 360deg / sectors + 2deg + 32deg * (p + 0.5) / seats;
+        instance chair = seat(if(mod(s, 2) == 0, #c8322f, #e9ecee))
+          at((first + r2 * rowDepth) * cos(angle), r2 * rowRise, (first + r2 * rowDepth) * sin(angle))
+          rotate(0deg, -90deg - angle, 0deg);
+      }
+    }
+  }
+
+  part cubeScreen = box(6m, 3.4m, 6m) chamfer(200mm) color #0e1418 at(0mm, 13m, 0mm);
+  repeat faces(f, 4) {
+    group turn rotate(0deg, f * 90deg, 0deg) {
+      part display = box(5.2m, 2.6m, 40mm) color #4fb6e8 glow(0.9) at(0mm, 13m, 3.02m);
+    }
+  }
+  if cover (roof) {
+    repeat posts(k, 20) {
+      part post = cylinder(220mm, 16m, 20) color #d9dee1 material(0.9, 0.35)
+        at((outer + 2m) * cos(k * 18deg), 8m, (outer + 2m) * sin(k * 18deg));
+    }
+    part canopy = tube(outer + 3m, first + 4m, 250mm, 160) color #bfe3ee material(0, 0.08, 0.28) at(0mm, 16.1m, 0mm);
+  }
+}
+`,scene:"Arena"}],_n="# Solidtext guide for writing programs (dialect 0.6)\n\nSolidtext is declarative: one `scene` produces parts. Use the header `solidtext 0.6;`. Items marked 0.5 or 0.6 need at least that header; older programs stay valid. Comments `//`. Case-sensitive. Y is up; floor is y = 0.\n\n## Minimal complete program\n```solidtext\nsolidtext 0.6;\nscene Crate {\n  param width = 300mm;\n  let half = width / 2;\n  part body = box(width, 200mm, 150mm) color #8a6a4a at(half, 100mm, 0mm);\n}\n```\nOnly the header and comments may stand before `scene Name {`. Everything else, `param`, `let` and `fn` included, goes inside its braces, and nothing follows the closing brace.\n\n## Units and kinds\n- length: `mm`, `cm` (10 mm), `m` (1000 mm); stored in mm. angle: `deg`, `rad`. scalar: bare number. color: `#rrggbb`, six hex digits. bool (0.5): `true`, `false`.\n- Literals: `20mm`, `1.5cm`, `90deg`, `3`; unit glued to digits; no leading dot or exponent.\n- Kinds never convert: bare `10` is not a length. `+ -` need equal kinds; `*` needs one scalar factor; `length / length` is scalar; `length * length` and division by zero are errors.\n\n## Clause order inside a part (fixed)\n`part NAME = SHAPE(args) [hole clauses] [chamfer or fillet] color C [material(metal, rough)] [glow(strength)] [density(kg_m3)] [at(x,y,z)] [rotate(x,y,z)] [spin(x,y,z)];`\n`color` is required. `at`, `rotate`, `spin` are optional, 3 arguments each, in that order. Groups and instances use the same transform order.\n\n## Shapes\nBox, cylinder, tube, loft, sphere and cone are centered on the origin. Extrude height is centered; lathe is not.\n\n| Shape | Arguments | Rules |\n|---|---|---|\n| box | width L, height L, depth L | X, Y, Z |\n| cylinder | radius L, height L, segments S (3-256) | axis Y |\n| tube | outerR L, innerR L (< outer), height L, segments S (3-256) | axis Y, closed ring |\n| loft | segments S (3-256), height L, bottomR L, topR L (> 0), twist A, layers S (1-128) | axis Y; abs(twist)/layers < 180deg/segments |\n| extrude | height L, then 3-128 pairs x L, z L | profile in X,Z, absolute; extruded along Y; simple polygon |\n| lathe | segments S (3-256), then 2-64 pairs radius L (> 0), y L | revolved about Y; y absolute, strictly increasing; flat caps |\n| sphere (0.5) | radius L, segments S (even, 8-128) | centered; use a multiple of 4, otherwise X and Z come out below the radius |\n| cone (0.5) | bottomR L, topR L (one may be 0), height L, segments S (3-256) | axis Y; bottomR at y = -h/2 |\n| pipe (0.6) | outerR L, innerR L (0 = solid bar), bendR L (> outerR, or 0 = mitred corners), segments S (3-128), then 2-40 points x L, y L, z L | follows the path; absolute coordinates; bends need room on both legs |\n| asset, assetPart | app-loaded mesh | fails in text export |\n\n## Holes, edge, material\n- `hole(r, x, z, segments)`: box, cylinder, extrude only; x, z in the X,Z plane (origin-centered; absolute for extrude); through all of Y; right after the shape.\n- `holes(i, n)(r, x, z, segments)`: i runs 0 to n-1 (scalar); n integer 1-64.\n- Arguments may use i. Grid of 3 columns and 2 rows in one clause: `part p = box(200mm, 5mm, 120mm) holes(i, 3 * 2)(8mm, 60mm * (mod(i, 3) - 1), 50mm * floor(i / 3) - 25mm, 32) color #ffffff;`\n- For a hole along X or Z, model the part lying down and turn it with `rotate`.\n- Limits: 64 holes per part, 2048 profile points. Holes need clearance: touching or crossing the outline or another hole is an error.\n- 0.5 `chamfer(size)` or `fillet(size, steps)`: at most one, after holes, before color; box and cylinder only; not with holes; 2*size less than each affected dimension. Box: steps 1 flat chamfer, 2-16 rounded. Cylinder: steps 1-16 on both rims.\n- `material(metal, rough)`: scalars 0-1; display and GLB only.\n\n- Pipe with two bends: `part run = pipe(30mm, 27mm, 90mm, 48, 0mm,0mm,0mm, 1m,0mm,0mm, 1m,1m,0mm, 2m,1m,0mm) color #2f7f9e;` A bend needs about bendR * tan(half the turn) of straight length on each side.\n- 0.6 only (header `solidtext 0.6;`, everything from 0.5 still works): `material(metal, rough, opacity)` with opacity 0-1 for glass, and `glow(strength)` 0-1 after material for lit screens, lamps and signs. Glow does not light other parts. `density(7850)` after glow gives kg/m3 for the parts list (steel 7850, aluminium 2700, oak 700).\n\n## Statements\n- `param NAME = literal;` directly inside the scene braces, not in a nested block; signed literal only (`-5mm`); shown in the app panel. 0.5 also `param NAME = true;`.\n- `let NAME = expr;` any level; uses earlier names.\n- `fn NAME(a, b) = expr;` directly inside the scene braces, not in a nested block; expression body; by-value arguments; no recursion; uses only earlier names.\n- `group NAME [transforms] { ... }`: transforms apply to everything inside.\n- `repeat NAME(i, n) { ... }`: n integer 1-256; i scalar 0 to n-1; part ids gain `[i]`.\n- `component NAME(a, b) { ... }`: directly inside the scene braces, 32 parameters max, defined before use, no recursion. `instance NAME = NAME(args) [transforms];` with matching count.\n- 0.5 `if NAME (cond) { ... } else { ... }`: else optional; allowed wherever group is; the unchosen branch is not expanded.\n- Scope: a name cannot repeat an enclosing name (no nested `i`; no part named like a param); siblings may reuse names. Names start with a letter, at most 40 characters.\n- Reserved, never a name: solidtext scene param let fn part group repeat at rotate spin color pi mm cm m deg rad box cylinder tube extrude lathe loft asset assetPart component instance hole holes material sin cos sqrt. 0.5 adds: true false if else not and or min max mod abs floor ceil round atan2 tan sphere cone chamfer fillet. 0.6 adds: glow pipe density. Exception: parts, groups, repeats and instances may be named like the 0.5 math functions, for example `part floor`.\n\n## Math\n- `sin(angle)`, `cos(angle)`, `sqrt(scalar)` return scalar; `pi` is a scalar constant.\n- 0.5: `tan(angle)`; `atan2(y, x)` (two scalars or two lengths) returns angle; `min`, `max` on equal kinds; `mod(a, b)` floored; b = 0 is an error; `abs`; `floor`, `ceil`, `round` on scalar (halves toward +infinity); `if(cond, a, b)`: any kind, lazy.\n- 0.5 bool: `< <= > >=` on scalars, lengths or angles; `== !=` on equal kinds; no chaining. `not`, `and`, `or` take bool, short-circuit. Precedence: or < and < not < comparison < `+ -` < `* /` < unary `-`.\n\n## Rotation and placement\nWith `rotate(a, b, c)` in degrees, R = Rz(c) * Ry(b) * Rx(a): the point turns about X by a, then Y by b, then Z by c, about fixed world axes. Then `at` is added: p' = R*p + at. `at` is applied after rotation (as in `rigid()`, runtime/scene.mjs): a part turns about its origin, then moves.\nNested transforms apply innermost first. Example: `group g at(0mm,0mm,1000mm) rotate(0deg,90deg,0deg) { part p = box(10mm,10mm,10mm) color #ffffff at(100mm,0mm,0mm); }` puts p's origin at (0,0,900) mm.\n`spin(a, b, c)` adds degrees per time unit; export uses time 0.\n\n## Ten likely mistakes\n1. Bare number as length. Wrong: `part a = box(100, 20, 20) color #ffffff;` Fix: `part a = box(100mm, 20mm, 20mm) color #ffffff;`\n2. Missing color. Wrong: `part a = box(1mm, 1mm, 1mm);` Fix: `part a = box(1mm, 1mm, 1mm) color #ffffff;`\n3. Clauses out of order. Wrong: `part a = box(1mm, 1mm, 1mm) color #ffffff rotate(0deg, 0deg, 90deg) at(5mm, 0mm, 0mm);` Fix: `part a = box(1mm, 1mm, 1mm) color #ffffff at(5mm, 0mm, 0mm) rotate(0deg, 0deg, 90deg);`\n4. Hole on a tube. Wrong: `part a = tube(10mm, 5mm, 10mm, 24) hole(2mm, 0mm, 0mm, 12) color #ffffff;` Fix: `part a = cylinder(10mm, 10mm, 24) hole(2mm, 0mm, 0mm, 12) color #ffffff;`\n5. Angle without unit. Wrong: `part a = box(1mm, 1mm, 1mm) color #ffffff rotate(0, 0, 90);` Fix: `part a = box(1mm, 1mm, 1mm) color #ffffff rotate(0deg, 0deg, 90deg);`\n6. Expression in param. Wrong: `param w = 2 * 10mm;` Fix: `param w = 20mm;`\n7. Shadowed name. Wrong: `repeat a(i, 2) { repeat b(i, 2) { part p = box(1mm, 1mm, 1mm) color #ffffff; } }` Fix: `repeat b(j, 2) { part p = box(1mm, 1mm, 1mm) color #ffffff at(j * 2mm, 0mm, 0mm); }`\n8. Reserved word as name. Wrong: `param m = 2mm;` (m is a unit) Fix: `param wall = 2mm;`\n9. Forward reference. Wrong: `fn f(a) = a * w; param w = 1mm;` Fix: `param w = 1mm; fn f(a) = a * w;`\n10. Hole touching the outline. Wrong: `part a = box(100mm, 20mm, 100mm) hole(50mm, 0mm, 0mm, 24) color #ffffff;` Fix: `part a = box(100mm, 20mm, 100mm) hole(20mm, 0mm, 0mm, 24) color #ffffff;`\n\n## Limits\nSource at most 32 KB (UTF-8). At most 512 parts after expansion; 20000 in 0.6, where repeated identical shapes are cheap. Use 0.6 for more than 512 parts, glass or glow. Repeat count 1 to 256. 64 holes per part. Nested blocks at most 32. Translation +-100000 mm; lengths at most 200000 mm; radii 100000 mm. Per part: 40000 vertices, 70000 triangles.\n";var I=e=>document.getElementById(e),C=I("code"),Je=32768,kt="solidtext-work",At="solidtext-mine",H=(e,t="",n="")=>{let o=document.createElement(e);return o.textContent=t,n&&(o.className=n),o},he=(e,t=0)=>e.toLocaleString("en-US",{maximumFractionDigits:t}),je={get(e){try{return localStorage.getItem(e)}catch{return null}},set(e,t){try{localStorage.setItem(e,t)}catch{}},clear(){try{localStorage.removeItem(kt),localStorage.removeItem(At)}catch{}}};function lr(){if(!pe)return;let e=Se[I("example").value];e&&He&&He.scene!==e.scene&&(I("example").value=""),je.set(kt,JSON.stringify({example:I("example").value,text:C.value})),I("example").value===""&&je.set(At,C.value)}var L=null,X=null,He=null,Rt=null,vt=new Map,Mt=0,pe=!0;try{L=new Ke(I("view"))}catch{L=null}L?.ready||(L=null,I("view").hidden=!0,I("nogl").hidden=!1,document.querySelector(".views").hidden=!0);var Tt={yaw:.6,elevation:.5,zoom:1.05,perspective:!0};L&&(L.camera={...Tt});function ue(){if(L&&X)try{L.draw(X,0,Rt)}catch{}}var Ln=0;function ve(e){I("toast").textContent=e,clearTimeout(Ln),Ln=setTimeout(()=>{I("toast").textContent=""},4e3)}function It(e=!1){clearTimeout(Mt);let t=null;try{let n=Le(C.value),o=yn(n,null,null,null,X);L&&L.adopt(L.stage(o,!0)),He=n,X=o,X.parts.some(r=>r.id===Rt)||St(null)}catch(n){t=n}ue(),zn(t),Cn(t?.line),!t&&!e&&ur(),t||(cr(),Dn()),lr()}function zn(e){let t=I("message");I("state").textContent=e?"Needs a fix":"Valid",I("state").className="tag "+(e?"bad":"ok");for(let i of["glb","stl"])I(i).disabled=!!e||!X;if(!e){t.replaceChildren(H("p","Change the code or move a slider. The model follows."));return}let n=e.line??1,o=e.column??1,r=H("button","Go to line "+n);r.type="button",r.onclick=()=>hr(n,o),t.replaceChildren(H("p","Line "+n+": "+e.message,"bad"),...e.hint?[H("p",e.hint)]:[],...X?[H("p","The last valid model stays on screen.")]:[],r)}function cr(){let[e,t]=X.bounds,n=t.map((o,r)=>he(o-e[r],1)).join(" × ");I("facts").replaceChildren(...[["Size",n+" mm"],["Parts",he(X.parts.length)],["Triangles",he(X.triangles)]].map(([o,r])=>{let i=H("div");return i.append(H("dt",o),H("dd",r)),i}))}var me=null;function Dn(){me=Nn(X),I("total").textContent=[me.rows.length+" different",me.pipe?he(me.pipe/1e3,2)+" m of pipe":"",me.mass?he(me.mass,1)+" kg":""].filter(Boolean).join(" · "),I("unweighed").textContent=me.unweighed?"Parts without density(): "+he(me.unweighed)+". Their mass is not included.":"",I("list").open&&I("rows").replaceChildren(...me.rows.slice(0,500).map(e=>{let t=H("tr"),n=H("th",e.name);return n.scope="row",t.append(n,...[he(e.quantity),e.description,e.length===null?"–":he(e.length,1),e.mass===null?"–":he(e.mass*e.quantity,2)].map(o=>H("td",o))),t}))}I("list").ontoggle=()=>{X&&Dn()};I("csv").onclick=()=>Qe(On(me,{decimalComma:1.5.toLocaleString().includes(",")}),"-parts.csv","text/csv");var Pn=0,Et=0;function Cn(e=0){let t=C.value.split(`
+`).length;if(t!==Pn||e!==Et){let n=Array.from({length:t},(o,r)=>String(r+1));e?I("lines").replaceChildren(n.slice(0,e-1).map(o=>o+`
+`).join(""),H("span",n[e-1]??"","bad"),`
+`+n.slice(e).join(`
+`),`
+
+`):I("lines").textContent=n.join(`
+`)+`
+
+`,Pn=t,Et=e}I("lines").scrollTop=C.scrollTop}function hr(e,t=1){let n=C.value.split(`
+`).slice(0,e-1).reduce((o,r)=>o+r.length+1,0);C.focus(),C.setSelectionRange(n+t-1,n+t-1),C.scrollTop=Math.max(0,(e-5)*24),I("lines").scrollTop=C.scrollTop}C.addEventListener("scroll",()=>{I("lines").scrollTop=C.scrollTop});C.addEventListener("input",()=>{pe=!0,Cn(Et),clearTimeout(Mt),Mt=setTimeout(It,250)});var dr={length:"mm",angle:"deg",scalar:""};function fr({name:e,kind:t,value:n}){let o=vt.get(e);if(o&&o.kind===t&&n>=o.min&&n<=o.max)return o;let r=Math.abs(n)||(t==="angle"?90:10),i;if(t==="scalar"&&Number.isInteger(n))i={min:Math.min(n,1),max:Math.max(10,n*3),step:1};else if(t==="angle")i={min:n<0?-360:0,max:360,step:1};else{let a=10**Math.floor(Math.log10(r)-1.3);i={min:n<0?-3*r:Math.max(a,Math.floor(r*.2/a)*a),max:Math.ceil(r*3/a)*a,step:a}}return i.kind=t,vt.set(e,i),i}var yt=e=>String(Number(e.toFixed(6)));function wt(e,t){try{let n=Rn(C.value,{[e]:t}).source,o=C.scrollTop;return C.value=n,C.scrollTop=o,pe=!0,It(!0),!0}catch(n){return n.line?zn(n):ve("Edit "+e+" directly in the code."),!1}}function ur(){let e=He.params.map(t=>{let n="p-"+t.name,o=H("label",t.name.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/_/g," ").toLowerCase().replace(/^./,f=>f.toUpperCase()));if(o.htmlFor=n,t.kind==="bool"){let f=H("div","","check"),d=document.createElement("input");return Object.assign(d,{type:"checkbox",id:n,checked:t.value}),d.onchange=()=>{wt(t.name,String(d.checked))||(d.checked=!d.checked)},f.append(d,o),f}let r=H("div","","field"),i=H("div","","top"),a=H("span","","value"),m=document.createElement("input"),s=document.createElement("input"),{min:l,max:h,step:c}=fr(t),u=dr[t.kind];return Object.assign(s,{type:"number",id:n,step:"any",value:yt(t.value)}),Object.assign(m,{type:"range",min:l,max:h,step:c}),m.value=t.value,m.setAttribute("aria-label",o.textContent+" slider"),m.oninput=()=>{s.value=yt(Number(m.value)),wt(t.name,s.value+u)},s.onchange=()=>{if(!Number.isFinite(s.valueAsNumber))return;let f=yt(s.valueAsNumber);/^-?\d+(\.\d+)?$/.test(f)&&wt(t.name,f+u)&&(m.value=f)},a.append(s,H("span",u,"unit")),i.append(o,a),r.append(i,m),r});I("params").replaceChildren(...e.length?e:[H("p",'Add a line such as "param width = 100mm;" inside the scene to get a slider here.')])}function St(e){Rt=e;let t=X?.parts.find(n=>n.id===e);I("picked").textContent=t?t.id+" · line "+t.line:"Tap a part to see its name and line."}if(L){let e=I("view"),t=new Map,n=0,o=0,r=()=>{let[s,l]=[...t.values()];return Math.hypot(s[0]-l[0],s[1]-l[1])},i=s=>{L.camera.zoom=Math.max(.3,Math.min(20,L.camera.zoom*s)),ue()};e.addEventListener("pointerdown",s=>{e.setPointerCapture(s.pointerId),t.set(s.pointerId,[s.clientX,s.clientY]),t.size===1&&(n=0),t.size===2&&(o=r(),n=99)}),e.addEventListener("pointermove",s=>{let l=t.get(s.pointerId);if(!l)return;let h=s.clientX-l[0],c=s.clientY-l[1];if(t.set(s.pointerId,[s.clientX,s.clientY]),t.size===2){let u=r();o>0&&u>0&&i(u/o),o=u;return}n+=Math.hypot(h,c),!(n<5||t.size>2)&&(L.camera.yaw-=h*.008,L.camera.elevation=Math.max(-1.5,Math.min(1.5,L.camera.elevation+c*.008)),ue())});let a=s=>{if(t.delete(s.pointerId)&&s.type==="pointerup"&&n<5){let l=e.getBoundingClientRect();St(L.hit((s.clientX-l.left)/l.width*2-1,1-(s.clientY-l.top)/l.height*2)),ue()}};e.addEventListener("pointerup",a),e.addEventListener("pointercancel",a),e.addEventListener("wheel",s=>{s.preventDefault(),i(Math.exp(-s.deltaY*.001))},{passive:!1}),e.addEventListener("keydown",s=>{let l={ArrowLeft:[.1,0],ArrowRight:[-.1,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[s.key];if(l)L.camera.yaw+=l[0],L.camera.elevation=Math.max(-1.5,Math.min(1.5,L.camera.elevation+l[1])),ue();else if(s.key==="+"||s.key==="=")i(1.2);else if(s.key==="-")i(1/1.2);else return;s.preventDefault()});let m={fit:Tt,front:{yaw:0,elevation:0,zoom:1.05},side:{yaw:Math.PI/2,elevation:0,zoom:1.05},top:{yaw:0,elevation:Math.PI/2,zoom:1.05}};for(let s of document.querySelectorAll("[data-view]"))s.onclick=()=>{L.camera={...m[s.dataset.view]},ue()};I("closer").onclick=()=>i(1.25),I("farther").onclick=()=>i(.8),e.addEventListener("webglcontextlost",s=>s.preventDefault()),e.addEventListener("webglcontextrestored",()=>{L.init(),X&&L.adopt(L.stage(X)),ue()}),new ResizeObserver(ue).observe(e)}function Qe(e,t,n){let o=document.createElement("a");o.href=URL.createObjectURL(new Blob([e],{type:n})),o.download=(He?.scene??"model")+t,document.body.append(o),o.click(),o.remove(),setTimeout(()=>URL.revokeObjectURL(o.href),1e4)}I("glb").onclick=()=>{try{Qe(In(X,0,null,{normals:!0}),".glb","model/gltf-binary")}catch(e){ve(e.message)}};I("stl").onclick=()=>Qe(Sn(X),".stl","model/stl");I("save").onclick=()=>Qe(C.value,".solid","text/plain");I("open").onclick=()=>I("file").click();I("file").onchange=async()=>{let e=I("file").files[0];if(I("file").value="",!!e){if(e.size>Je){ve("The file is larger than 32 KB.");return}I("example").value="",pe=!0,we(await e.text())}};async function Un(e,t,n){let o=new Blob([e]).stream().pipeThrough(t).getReader(),r=[],i=0;for(;;){let{done:a,value:m}=await o.read();if(a)break;if(i+=m.length,i>n)throw await o.cancel(),Error("too large");r.push(m)}return new Uint8Array(await new Blob(r).arrayBuffer())}async function Gn(e,t){try{await navigator.clipboard.writeText(e),ve(t)}catch{window.prompt("Copy this text:",e)}}I("share").onclick=async()=>{let e=await Un(new TextEncoder().encode(C.value),new CompressionStream("deflate-raw"),Je*2),t="#g="+btoa(Array.from(e,n=>String.fromCharCode(n)).join("")).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");await Gn(location.href.split("#")[0]+t,"Link copied. It contains the whole model.")};async function jn(){let e=/^#g=([\w-]+)$/.exec(location.hash);if(!e||e[1].length>Je*2)return null;try{let t=Uint8Array.from(atob(e[1].replaceAll("-","+").replaceAll("_","/")),n=>n.charCodeAt(0));return new TextDecoder("utf-8",{fatal:!0}).decode(await Un(t,new DecompressionStream("deflate-raw"),Je))}catch{return ve("This link is damaged, so the model could not be opened."),null}}I("guide").onclick=()=>Gn(_n+`
+
+## Your task
+Write one complete Solidtext program for the request below. Reply with the code only.
+
+Request: `,"Guide copied. Paste it into your assistant and add your request.");I("forget").onclick=()=>{pe=!1,je.clear(),ve("Draft deleted from this browser.")};function we(e){vt=new Map,St(null),L&&(L.camera={...Tt}),C.value=e.replace(/\r\n?/g,`
+`),C.scrollTop=0,It()}I("example").append(new Option("Your model",""),...Se.map(({name:e},t)=>new Option(e,String(t))));I("example").onchange=()=>{let e=Se[I("example").value];if(pe=!0,e)we(e.source);else{let t=je.get(At);t?.trim()?we(t):ve("You have no saved model yet. Change the code to start one.")}};addEventListener("hashchange",async()=>{let e=await jn();e!==null&&(I("example").value="",we(e))});var Fn=await jn(),Ne=null;try{Ne=JSON.parse(je.get(kt))}catch{}Fn!==null?(pe=!1,I("example").value="",we(Fn)):typeof Ne?.text=="string"&&Ne.text.trim()?(I("example").value=Se[Ne.example]?Ne.example:"",we(Ne.text)):(pe=!1,I("example").value="0",we(Se[0].source));
+</script>
+</body>
+</html>

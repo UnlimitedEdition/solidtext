@@ -1,0 +1,2 @@
+solidtext 0.6; scene A { param panels = 6; repeat c(i,2){ part chord = box(1m*panels,80mm,80mm) color #556677 at(500mm*panels,40mm+1m*i,0mm); } repeat v(k,panels+1){ part post = box(60mm,1m,60mm) color #556677 at(1m*k,540mm,0mm); }
+repeat d(k,panels){ part diag = cylinder(25mm,1m*sqrt(2),48) color #cc8833 at(1m*k+500mm,540mm,0mm) rotate(0deg,0deg,if(mod(k,2)==0,-45deg,45deg)); } }

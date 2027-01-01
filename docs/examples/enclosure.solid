@@ -1,0 +1,17 @@
+solidtext 0.5;
+// Instrument enclosure: a base and a lid, both with rounded edges. Units: mm.
+// Y is up, floor at y = 0. The lid sits on the base top face. Front face is +Z.
+// A small label plate is fixed to the front face. No holes: rounded edges exclude them.
+scene Enclosure {
+  param width = 120mm;
+  param depth = 80mm;
+  param baseHeight = 40mm;
+  param radius = 4mm;
+  let lidHeight = 12mm;
+  let lidY = baseHeight + lidHeight / 2;
+  let plateHeight = 12mm;
+
+  part base = box(width, baseHeight, depth) fillet(radius, 6) color #2b3138 at(0mm, baseHeight / 2, 0mm);
+  part lid = box(width, lidHeight, depth) fillet(radius, 6) color #4a525c at(0mm, lidY, 0mm);
+  part plate = box(40mm, plateHeight, 2mm) color #c8ccd0 at(0mm, baseHeight / 2, depth / 2 + 1mm);
+}

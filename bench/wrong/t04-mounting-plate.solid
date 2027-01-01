@@ -1,0 +1,7 @@
+solidtext 0.4;
+scene Model {
+  param width = 200mm;
+  part plate = box(width, 8mm, 120mm)
+    holes(i, 2)(5mm, (width / 2 - 15mm) * (2 * i - 1), 45mm, 32)
+    color #999999 at(0mm, 4mm, 0mm);
+}

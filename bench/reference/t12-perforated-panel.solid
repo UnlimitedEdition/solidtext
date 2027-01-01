@@ -1,0 +1,11 @@
+solidtext 0.4;
+scene Model {
+  param columns = 6;
+  let width = 80mm + 50mm * (columns - 1);
+  part panel = box(width, 6mm, 230mm)
+    holes(i, columns)(6mm, 40mm - width / 2 + 50mm * i, 75mm, 24)
+    holes(j, columns)(6mm, 40mm - width / 2 + 50mm * j, 25mm, 24)
+    holes(k, columns)(6mm, 40mm - width / 2 + 50mm * k, -25mm, 24)
+    holes(q, columns)(6mm, 40mm - width / 2 + 50mm * q, -75mm, 24)
+    color #999999 at(0mm, 115mm, 0mm) rotate(90deg, 0deg, 0deg);
+}

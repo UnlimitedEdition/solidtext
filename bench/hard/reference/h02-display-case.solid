@@ -1,0 +1,3 @@
+solidtext 0.6; scene A { param shelves = 3; part base = box(1000mm,100mm,400mm) color #333333 at(0mm,50mm,0mm); part top = box(1000mm,40mm,400mm) color #333333 at(0mm,1780mm,0mm);
+repeat a(i,2){repeat b(j,2){part post = box(30mm,1660mm,30mm) color #333333 at((i*2-1)*485mm,930mm,(j*2-1)*185mm);} part pane = box(6mm,1660mm,340mm) color #bfe3ee material(0,0.1,0.3) at((i*2-1)*497mm,930mm,0mm);}
+part back = box(940mm,1660mm,6mm) color #bfe3ee material(0,0.1,0.3) at(0mm,930mm,-197mm); repeat s(k,shelves){part shelf = box(988mm,8mm,384mm) color #bfe3ee material(0,0.1,0.4) at(0mm,100mm+1660mm*(k+1)/(shelves+1),-2mm);} }

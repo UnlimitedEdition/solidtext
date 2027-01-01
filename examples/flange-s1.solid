@@ -1,0 +1,16 @@
+solidtext 0.4;
+// Flange with a centre hole and a bolt circle.
+scene Flange {
+  param thickness = 20mm;
+  param bolts = 8;
+  param circle = 150mm;
+  param segments = 128;
+  let step = 360deg / bolts;
+  fn boltX(i) = circle / 2 * cos(i * step);
+  fn boltZ(i) = circle / 2 * sin(i * step);
+
+  part body = cylinder(100mm, thickness, segments)
+    hole(40mm, 0mm, 0mm, segments)
+    holes(i, bolts)(5mm, boltX(i), boltZ(i), segments)
+    color #c9ced2 material(1, 0.32);
+}

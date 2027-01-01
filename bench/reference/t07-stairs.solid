@@ -1,0 +1,8 @@
+solidtext 0.4;
+scene Model {
+  param steps = 5;
+  repeat flight(i, steps) {
+    part step = box(280mm, 180mm * (i + 1), 900mm) color #aaaaaa
+      at(280mm * i + 140mm, 90mm * (i + 1), 0mm);
+  }
+}

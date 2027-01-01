@@ -1,0 +1,17 @@
+solidtext 0.5;
+scene Model {
+  param height = 600mm;
+  part deck = box(1500mm, 40mm, 1000mm) color #888888 at(0mm, height - 20mm, 0mm);
+  repeat sides(i, 2) {
+    repeat ends(j, 2) {
+      part leg = box(60mm, height - 40mm, 60mm) color #555555
+        at(720mm * (2 * i - 1), (height - 40mm) / 2, 470mm * (2 * j - 1));
+    }
+  }
+  if guard (height >= 1000mm) {
+    repeat uprights(k, 3) {
+      part upright = box(40mm, 1000mm, 40mm) color #ddaa00 at(730mm * (k - 1), height + 500mm, -480mm);
+    }
+    part handrail = box(1500mm, 40mm, 40mm) color #ddaa00 at(0mm, height + 1020mm, -480mm);
+  }
+}
